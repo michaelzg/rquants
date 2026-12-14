@@ -1,0 +1,11 @@
+rquants
+Copyright 2026 The rquants contributors
+
+This product is a Rust port of Squants, the Scala Quantities and Units of
+Measure Library and DSL (https://github.com/typelevel/squants).
+
+Squants is (c) 2013-2015, Gary Keorkunian. It is licensed under the
+Apache License, Version 2.0.
+
+rquants is a new implementation in Rust. Its design follows Squants, with
+changes. TUTORIAL.md, section 14, lists the differences.

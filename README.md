@@ -112,4 +112,6 @@ The [examples](examples) directory has one example for each domain.
 
 ## License
 
-Apache-2.0
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+This software is provided "as is", without warranty of any kind.
