@@ -1,7 +1,4 @@
-//! Mass module containing mass, density, and related quantities.
-//!
-//! This module provides types for representing and working with mass-related
-//! physical quantities including:
+//! Mass, density, and related quantities.
 //!
 //! - [`Mass`] - Amount of matter (kg, lb, etc.)
 //! - [`Density`] - Mass per unit volume (kg/m³, g/L, etc.)

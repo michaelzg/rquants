@@ -1,6 +1,4 @@
-//! Prelude module for convenient imports.
-//!
-//! This module re-exports the most commonly used types and traits.
+//! All quantity types, unit enums, and extension traits.
 //!
 //! ```rust
 //! use rquants::prelude::*;
@@ -9,6 +7,7 @@
 // Core traits
 pub use crate::core::Dimension;
 pub use crate::core::Quantity;
+pub use crate::core::quantity::ApproxEq;
 pub use crate::core::UnitOfMeasure;
 
 // Dimensionless

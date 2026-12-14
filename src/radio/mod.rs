@@ -1,6 +1,5 @@
-//! Radio and radiation quantities.
-//!
-//! This module provides quantities for measuring radiation and radio phenomena.
+//! Radiometry and radioactivity quantities: activity, dose, irradiance,
+//! radiance, spectral power, and particle flux.
 
 pub mod activity;
 pub mod dose;

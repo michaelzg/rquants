@@ -32,6 +32,7 @@ macro_rules! quantity {
     ) => {
         $(#[$unit_type_meta])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[non_exhaustive]
         pub enum $unit {
             $(
                 $(#[$unit_meta])*

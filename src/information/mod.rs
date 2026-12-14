@@ -1,6 +1,4 @@
-//! Information quantities and units.
-//!
-//! This module provides quantities for information and data transfer rates.
+//! Information and data rate quantities.
 //!
 //! # Quantities
 //!

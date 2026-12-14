@@ -1,67 +1,51 @@
-//! # RQuants
+//! Type-safe quantities and units of measure.
 //!
-//! A Rust port of the Scala [squants](https://github.com/typelevel/squants) library
-//! for quantities, units of measure, and dimensional analysis.
-//!
-//! RQuants provides type-safe dimensional analysis with extensive unit coverage
-//! across 12 domains and an ergonomic API for creating and manipulating
-//! physical quantities.
-//!
-//! ## Quick Start
+//! rquants is a port of the Scala library [squants](https://github.com/typelevel/squants).
+//! Each quantity is a separate type. Operators between quantities return the
+//! correct type, so the compiler finds dimension errors.
 //!
 //! ```rust
 //! use rquants::prelude::*;
 //!
-//! // Create quantities
-//! let distance = Length::meters(100.0);
-//! let time = Time::seconds(9.58);
-//! let speed = distance / time;  // Returns Velocity
+//! // Length / Time gives Velocity.
+//! let speed = Length::meters(100.0) / Time::seconds(9.58);
 //! assert!((speed.to_meters_per_second() - 10.438).abs() < 0.001);
 //!
-//! // Newton's second law: F = ma
-//! let mass = Mass::kilograms(10.0);
-//! let accel = Acceleration::meters_per_second_squared(9.8);
-//! let force = mass * accel;
+//! // Power * Time gives Energy.
+//! let energy = Power::kilowatts(1.5) * Time::hours(3.0);
+//! assert!((energy.to_kilowatt_hours() - 4.5).abs() < 1e-10);
+//!
+//! // Extension methods on f64.
+//! let force = 10.0.kilograms() * 9.8.meters_per_second_squared();
 //! assert!((force.to_newtons() - 98.0).abs() < 1e-10);
-//!
-//! // Energy and power
-//! let power = Power::kilowatts(1.0);
-//! let duration = Time::hours(2.0);
-//! let energy = power * duration;
-//! assert!((energy.to_kilowatt_hours() - 2.0).abs() < 1e-10);
-//!
-//! // DSL syntax via extension traits
-//! let v = 100.0.meters_per_second();
-//! let t = 5.0.seconds();
-//! let d = v * t;
-//! assert!((d.to_meters() - 500.0).abs() < 1e-10);
 //! ```
 //!
-//! ## Features
+//! # Units
 //!
-//! - **Type-safe dimensional analysis**: Cross-quantity operations return correct types
-//! - **12 domain modules**: time, space, mass, motion, energy, thermal, electro, information, radio, photo, market
-//! - **Ergonomic DSL**: `100.0.meters()`, `5.0.seconds()`, etc.
-//! - **Extensive unit coverage**: 200+ units across all domains
-//! - **Approximate equality**: `approx_eq` for floating-point comparisons
-//! - **Temperature**: Special scale vs. degree conversions (Kelvin, Celsius, Fahrenheit, Rankine)
-//! - **Financial**: Money, Currency, Exchange Rates, and generic `Price<Q>`
+//! Each value keeps the unit that you gave it. Use `to_<unit>()` to read the
+//! value in a different unit. Use [`Quantity::in_unit`] to change the unit.
+//! Equality and ordering compare the physical value.
 //!
-//! ## Modules
+//! ```rust
+//! use rquants::prelude::*;
 //!
-//! - [`core`] - Core traits (Quantity, UnitOfMeasure, Dimension), dimensionless, ranges, ratios
-//! - [`systems`] - Metric and binary prefix systems
-//! - [`time`] - Time and frequency
-//! - [`space`] - Length, area, volume, angle, solid angle
-//! - [`mass`] - Mass, density, area density, chemical amount, moment of inertia
-//! - [`motion`] - Velocity, acceleration, force, momentum, pressure
-//! - [`energy`] - Energy, power, power ramp, specific energy, energy density, molar energy
-//! - [`thermal`] - Temperature (with scale/degree conversions), thermal capacity
-//! - [`electro`] - Current, charge, potential, resistance, capacitance, inductance, magnetic flux
-//! - [`information`] - Information (bytes/bits with metric/binary prefixes), data rate
-//! - [`radio`] - Activity, dose, irradiance, radiance, spectral power, particle flux
-//! - [`photo`] - Luminous intensity, flux, illuminance, luminance, luminous energy
-//! - [`market`] - Money, currency, exchange rates, generic Price&lt;Q&gt;
+//! let marathon = Length::kilometers(42.195);
+//! assert!((marathon.to_miles() - 26.219).abs() < 0.001);
+//! assert_eq!(Length::meters(1000.0), Length::kilometers(1.0));
+//!
+//! let parsed: Length = "42.195 km".parse().unwrap();
+//! assert_eq!(parsed, marathon);
+//! ```
+//!
+//! # Cargo features
+//!
+//! - `serde`: serializes quantities as strings, for example `"100 m"`.
+//!
+//! # Limitations
+//!
+//! - All values are `f64`. Do not use [`market::Money`] for accounting.
+//! - [`thermal::Temperature`] does not implement [`Quantity`], because its
+//!   conversions are not linear.
 
 // Module names intentionally mirror their parent (e.g., energy::energy, mass::mass)
 // to match the Scala squants source structure.
@@ -86,3 +70,7 @@ pub mod time;
 // Re-export commonly used items at crate root
 pub use crate::core::error::{QuantityError, QuantityParseError};
 pub use crate::core::{Dimension, Quantity, UnitOfMeasure};
+
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

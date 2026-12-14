@@ -1,17 +1,12 @@
-//! Thermal quantities and units.
+//! Temperature and thermal capacity.
 //!
-//! This module provides temperature and thermal capacity quantities.
+//! Temperature scales have different zero points. Thus, there are two types of conversion:
 //!
-//! # Special Temperature Handling
+//! - **Scale conversion** includes the zero offset. A reading of 5 °C is 41 °F.
+//! - **Degree conversion** does not include the offset. A change of 5 °C is a change of 9 °F.
 //!
-//! Temperature is unique because different scales have different zero points.
-//! Two types of conversion are supported:
-//!
-//! - **Scale conversions**: Adjust for zero offset (5°C = 41°F on a thermometer)
-//! - **Degree conversions**: No zero adjustment (5°C delta = 9°F delta)
-//!
-//! Addition and subtraction treat the right operand as a degree quantity
-//! (not a scale temperature), allowing mixed-scale expressions.
+//! Addition and subtraction use the right operand as a degree value.
+//! Thus, you can mix scales in one expression.
 
 pub mod temperature;
 pub mod thermal_capacity;

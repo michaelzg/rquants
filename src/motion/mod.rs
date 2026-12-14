@@ -1,6 +1,4 @@
-//! Motion module containing kinematic and dynamic quantities.
-//!
-//! This module provides types for representing motion-related physical quantities:
+//! Motion quantities: velocity, acceleration, force, momentum, and pressure.
 //!
 //! - [`Velocity`] - Rate of change of position (m/s, km/h, mph)
 //! - [`Acceleration`] - Rate of change of velocity (m/s², g)

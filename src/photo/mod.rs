@@ -1,6 +1,4 @@
-//! Photometry quantities and units.
-//!
-//! This module provides quantities for measuring light as perceived by the human eye.
+//! Photometry quantities. These measure light as the human eye sees it.
 //!
 //! # Quantities
 //!

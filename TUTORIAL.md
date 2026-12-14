@@ -19,6 +19,7 @@ A hands-on guide for Scala developers migrating from squants to rquants. Assumes
 11. [Comparing Quantities](#11-comparing-quantities)
 12. [Common Patterns and Gotchas](#12-common-patterns-and-gotchas)
 13. [Cheat Sheet: Scala to Rust Translation](#13-cheat-sheet-scala-to-rust-translation)
+14. [Differences from squants](#14-differences-from-squants)
 
 ---
 
@@ -781,9 +782,35 @@ println!("Max: {:?}", max);  // Some(30 m)
 
 ---
 
+## 14. Differences from squants
+
+| Topic | squants | rquants |
+|-------|---------|---------|
+| Quantity type | Abstract class | Struct with `f64` value and unit enum |
+| Units | Singleton objects | Enum variants, for example `LengthUnit::Meters` |
+| Money value | `BigDecimal` | `f64` |
+| Cross-currency math | Implicit `MoneyContext` | `Result` error. Use `CurrencyExchangeRate::convert` |
+| Money `+`, `-`, `/` | Value | `Result` |
+| Unit extractors | `Meters(x)` pattern | `match q.unit() { ... }` |
+| DSL | Implicit conversions | Extension traits on `f64` |
+| `Temperature` | Extends `Quantity` | Separate type. Conversions are not linear |
+| Currencies | More than 30, open | 10, closed enum |
+| Ranges | `q +- tol`, `a to b` | `QuantityRange::new(a, b)` |
+| Serialization | JVM `Serializable` | Optional `serde` feature |
+
+Not ported yet:
+
+- Motion: `Jerk`, `Yank`, `PressureChange`, `MassFlow`, `VolumeFlow`, `AngularVelocity`, `AngularAcceleration`, `Torque`, `SurfaceTension`, `Viscosity`
+- Electro: `Permittivity`, `Permeability`, `ElectricFieldStrength`, `MagneticFieldStrength`, current and charge densities
+- Radio: `AreaTime`, `SpectralIntensity`
+- Space: `TimeSquared`
+- Market: `MoneyContext`
+
+---
+
 ## Next Steps
 
 1. Browse the examples: `cargo run --example basic_usage`
 2. Read the API docs: `cargo doc --open`
-3. Look at the [README](README.md) for the full list of modules and design decisions
+3. Look at the [README](README.md) for the full list of modules
 4. Explore the test files in each module for more usage examples -- Rust tests are in the same file as the code (look for `#[cfg(test)] mod tests { ... }` at the bottom of each `.rs` file)

@@ -1,9 +1,7 @@
-//! Market module - financial quantities including Money, Currency, and Price.
+//! Money, currencies, exchange rates, and prices.
 //!
-//! This module provides types for working with money and financial calculations.
-//! Unlike other quantities in this library, Money uses a Currency instead of a
-//! simple UnitOfMeasure, as exchange rates between currencies are not fixed
-//! and must be supplied at runtime.
+//! [`Money`] has a [`Currency`], not a unit of measure. Exchange rates change, so
+//! you must supply them at run time. Money uses `f64`. Do not use it for accounting.
 //!
 //! # Examples
 //!

@@ -15,6 +15,7 @@ use std::ops::{Add, Mul, Neg, Sub};
 /// Unlike other units, temperature scales have different zero points,
 /// requiring special conversion logic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum TemperatureScale {
     /// Kelvin (K) - SI absolute scale
     Kelvin,

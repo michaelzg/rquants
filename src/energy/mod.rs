@@ -1,6 +1,4 @@
-//! Energy quantities and units.
-//!
-//! This module provides quantities for energy, power, and related measurements.
+//! Energy, power, and related quantities.
 //!
 //! # Quantities
 //!

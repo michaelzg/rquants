@@ -7,6 +7,7 @@ use std::fmt;
 /// Each currency has a code (e.g., "USD"), name (e.g., "US Dollar"),
 /// symbol (e.g., "$"), and the number of decimal places for formatting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Currency {
     /// United States Dollar
     USD,

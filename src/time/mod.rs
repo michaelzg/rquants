@@ -1,9 +1,8 @@
-//! Time quantities and units.
+//! Time and frequency.
 //!
-//! This module provides:
-//! - [`Time`] - A quantity representing a duration of time
-//! - [`Frequency`] - A quantity representing cycles per time
-//! - [`TimeIntegral`] / [`TimeDerivative`] - Traits for calculus relationships
+//! - [`Time`] - duration
+//! - [`Frequency`] - cycles per time
+//! - [`TimeIntegral`] and [`TimeDerivative`] - traits that relate a quantity to its rate
 //!
 //! # Example
 //!

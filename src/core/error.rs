@@ -4,6 +4,7 @@ use std::fmt;
 
 /// Errors that can occur when working with quantities.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum QuantityError {
     /// Error parsing a quantity from a string.
     ParseError(QuantityParseError),
@@ -48,6 +49,7 @@ impl From<QuantityParseError> for QuantityError {
 
 /// Error parsing a quantity from a string.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct QuantityParseError {
     /// The dimension being parsed (e.g., "Length", "Mass").
     pub dimension: String,

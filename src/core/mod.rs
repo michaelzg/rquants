@@ -1,6 +1,4 @@
-//! Core module containing fundamental traits and types.
-//!
-//! This module provides the building blocks for all quantities:
+//! Core traits and types that all quantities use.
 //!
 //! - [`Quantity`] - The core trait for all measurable quantities
 //! - [`UnitOfMeasure`] - Trait for units of measurement

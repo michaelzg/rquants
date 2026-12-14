@@ -1,7 +1,5 @@
-//! Electrical and magnetic quantities.
-//!
-//! This module provides types for working with electrical and magnetic quantities
-//! including current, voltage, resistance, capacitance, inductance, and magnetic fields.
+//! Electrical and magnetic quantities: current, charge, potential, resistance,
+//! capacitance, inductance, and magnetic flux.
 
 pub mod capacitance;
 pub mod conductivity;

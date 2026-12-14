@@ -1,11 +1,10 @@
-//! Space quantities and units.
+//! Space quantities: length, area, volume, and angles.
 //!
-//! This module provides:
-//! - [`Length`] - A quantity representing a length/distance
-//! - [`Area`] - A quantity representing an area (length squared)
-//! - [`Volume`] - A quantity representing a volume (length cubed)
-//! - [`Angle`] - A quantity representing a plane angle
-//! - [`SolidAngle`] - A quantity representing a solid angle
+//! - [`Length`] - distance
+//! - [`Area`] - length squared
+//! - [`Volume`] - length cubed
+//! - [`Angle`] - plane angle
+//! - [`SolidAngle`] - solid angle
 //!
 //! # Example
 //!
