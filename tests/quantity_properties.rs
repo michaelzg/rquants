@@ -139,7 +139,9 @@ macro_rules! quantity_properties {
     };
 }
 
-quantity_properties! {
+macro_rules! with_all_dimensions {
+    ($callback:ident) => {
+        $callback! {
     dimensionless_properties => rquants::core::dimensionless::DimensionlessDimension;
     capacitance_properties => rquants::electro::capacitance::CapacitanceDimension;
     conductivity_properties => rquants::electro::conductivity::ConductivityDimension;
@@ -193,7 +195,66 @@ quantity_properties! {
     thermal_capacity_properties => rquants::thermal::thermal_capacity::ThermalCapacityDimension;
     frequency_properties => rquants::time::frequency::FrequencyDimension;
     time_properties => rquants::time::time::TimeDimension;
+        }
+    };
 }
+
+with_all_dimensions!(quantity_properties);
+
+/// Values the proptest ranges above never reach.
+const EDGE_VALUES: &[f64] = &[
+    0.0,
+    -0.0,
+    1.5,
+    -2.25,
+    1e-300,
+    f64::MIN_POSITIVE,
+    5e-324,
+    f64::MAX,
+    f64::MIN,
+    f64::INFINITY,
+    f64::NEG_INFINITY,
+    f64::NAN,
+];
+
+/// Same bits, treating every NaN as equal.
+fn same_value(left: f64, right: f64) -> bool {
+    left.to_bits() == right.to_bits() || (left.is_nan() && right.is_nan())
+}
+
+/// For every unit, `Display` output parses back to the same value and unit,
+/// bit for bit, both as printed (`"10 eV"`) and without the space (`"10eV"`).
+fn check_exact_round_trip<D: Dimension>() {
+    for &unit in D::units() {
+        for &value in EDGE_VALUES {
+            let quantity = D::Quantity::new(value, unit);
+            let spaced = quantity.to_string();
+            let compact = spaced.replacen(' ', "", 1);
+            for rendered in [&spaced, &compact] {
+                let parsed = D::parse(rendered)
+                    .unwrap_or_else(|err| panic!("{}: parse {rendered:?}: {err}", D::name()));
+                assert_eq!(parsed.unit(), unit, "{}: unit of {rendered:?}", D::name());
+                assert!(
+                    same_value(parsed.value(), value),
+                    "{}: {rendered:?} parsed as {}",
+                    D::name(),
+                    parsed.value()
+                );
+            }
+        }
+    }
+}
+
+macro_rules! exact_round_trip {
+    ($($name:ident => $dimension:path;)+) => {
+        #[test]
+        fn display_parse_round_trip_is_exact_for_every_unit() {
+            $(check_exact_round_trip::<$dimension>();)+
+        }
+    };
+}
+
+with_all_dimensions!(exact_round_trip);
 
 #[test]
 fn standard_traits_work_for_generated_quantities() {

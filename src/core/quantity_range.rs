@@ -4,6 +4,7 @@
 //! iteration, and range manipulation.
 
 use crate::core::{Quantity, UnitOfMeasure};
+use std::cmp::Ordering;
 use std::fmt;
 
 /// Error type for quantity range operations.
@@ -48,9 +49,10 @@ pub struct QuantityRange<Q: Quantity> {
 impl<Q: Quantity> QuantityRange<Q> {
     /// Creates a new quantity range.
     ///
-    /// Returns an error if lower >= upper.
+    /// Returns an error unless lower < upper. A NaN bound is always an error.
     pub fn new(lower: Q, upper: Q) -> Result<Self, QuantityRangeError> {
-        if lower.to_primary() >= upper.to_primary() {
+        // Anything but `Less` is an error, including `None` from a NaN bound.
+        if lower.to_primary().partial_cmp(&upper.to_primary()) != Some(Ordering::Less) {
             return Err(QuantityRangeError {
                 message: "QuantityRange upper bound must be strictly greater than the lower bound"
                     .to_string(),
@@ -185,19 +187,20 @@ impl<Q: Quantity> QuantityRange<Q> {
         let amount_primary = amount.to_primary();
         let new_lower = self.lower.to_primary() + amount_primary;
         let new_upper = self.upper.to_primary() - amount_primary;
-        if new_lower >= new_upper {
-            None
+        let lower = Q::new(
+            self.lower.unit().convert_from_primary(new_lower),
+            self.lower.unit(),
+        );
+        let upper = Q::new(
+            self.upper.unit().convert_from_primary(new_upper),
+            self.upper.unit(),
+        );
+        // Check the bounds as stored, after the unit conversion, so that
+        // rounding can't produce an empty range. NaN fails this check too.
+        if lower.to_primary() < upper.to_primary() {
+            Some(Self { lower, upper })
         } else {
-            Some(Self {
-                lower: Q::new(
-                    self.lower.unit().convert_from_primary(new_lower),
-                    self.lower.unit(),
-                ),
-                upper: Q::new(
-                    self.upper.unit().convert_from_primary(new_upper),
-                    self.upper.unit(),
-                ),
-            })
+            None
         }
     }
 
@@ -208,16 +211,41 @@ impl<Q: Quantity> QuantityRange<Q> {
         if n == 0 {
             return vec![];
         }
-        let step_size = (self.upper.to_primary() - self.lower.to_primary()) / n as f64;
+        let lower = self.lower.to_primary();
+        let upper = self.upper.to_primary();
+        let mut step_size = (upper - lower) / n as f64;
+        if !step_size.is_finite() {
+            // `upper - lower` overflowed; this form doesn't.
+            step_size = upper / n as f64 - lower / n as f64;
+        }
         let unit = self.lower.unit();
-        (0..n)
+        // Each boundary is shared by the parts on either side of it, so the
+        // parts are contiguous, and the outer boundaries are the original
+        // bounds, so together they cover exactly this range. Interior
+        // boundaries are clamped so rounding can't take them out of order.
+        let mut start = self.lower;
+        (1..=n)
             .map(|i| {
-                let start = self.lower.to_primary() + step_size * i as f64;
-                let end = self.lower.to_primary() + step_size * (i + 1) as f64;
-                QuantityRange {
-                    lower: Q::new(unit.convert_from_primary(start), unit),
-                    upper: Q::new(unit.convert_from_primary(end), unit),
-                }
+                let end = if i == n {
+                    self.upper
+                } else {
+                    let candidate = Q::new(
+                        unit.convert_from_primary(lower + step_size * i as f64),
+                        unit,
+                    );
+                    let candidate_primary = candidate.to_primary();
+                    match candidate_primary.partial_cmp(&start.to_primary()) {
+                        None | Some(Ordering::Less) => start,
+                        _ if candidate_primary > upper => self.upper,
+                        _ => candidate,
+                    }
+                };
+                let part = QuantityRange {
+                    lower: start,
+                    upper: end,
+                };
+                start = end;
+                part
             })
             .collect()
     }
