@@ -3,6 +3,14 @@
 use std::fmt::{Debug, Display};
 use std::hash::Hash;
 
+/// 2^600, used by [`UnitOfMeasure::convert_to`] to keep tiny intermediates in
+/// the normal range. Multiplying by a power of two is exact.
+const CONVERSION_SCALE_UP: f64 = f64::from_bits((1023 + 600) << 52);
+
+/// 2^-600, used by [`UnitOfMeasure::convert_to`] to keep huge intermediates
+/// finite.
+const CONVERSION_SCALE_DOWN: f64 = f64::from_bits((1023 - 600) << 52);
+
 /// Trait for units of measurement.
 ///
 /// A unit of measure defines a standard for measuring a particular quantity.
@@ -102,8 +110,23 @@ pub trait UnitOfMeasure: Debug + Clone + Copy + PartialEq + Eq + Hash + Display 
     }
 
     /// Converts a value from this unit to another unit.
+    ///
+    /// The value goes through the primary unit. If that intermediate value
+    /// would overflow, or underflow into the subnormal range, the same two
+    /// steps run on the value scaled by a power of two, which is exact. That
+    /// gives the same rounding as the direct path would with unlimited
+    /// exponent range, so a result that fits in an `f64` comes back finite.
     fn convert_to(&self, value: f64, target: &Self) -> f64 {
-        target.convert_from_primary(self.convert_to_primary(value))
+        let primary = self.convert_to_primary(value);
+        if primary.is_normal() || value == 0.0 || !value.is_finite() {
+            return target.convert_from_primary(primary);
+        }
+        let scale = if primary.is_infinite() {
+            CONVERSION_SCALE_DOWN
+        } else {
+            CONVERSION_SCALE_UP
+        };
+        target.convert_from_primary(self.convert_to_primary(value * scale)) / scale
     }
 }
 
@@ -172,5 +195,30 @@ mod tests {
         // Convert 10 half units to double units
         // 10 half = 5 primary = 2.5 double
         assert_eq!(TestUnit::Half.convert_to(10.0, &TestUnit::Double), 2.5);
+    }
+
+    #[test]
+    fn test_scale_constants_are_exact_powers_of_two() {
+        assert_eq!(CONVERSION_SCALE_UP, 2f64.powi(600));
+        assert_eq!(CONVERSION_SCALE_DOWN, 2f64.powi(-600));
+    }
+
+    #[test]
+    fn test_convert_to_does_not_overflow_through_primary() {
+        // 1e308 doubles is 2e308 in the primary unit, which overflows, but
+        // the result fits.
+        assert_eq!(TestUnit::Double.convert_to(1e308, &TestUnit::Double), 1e308);
+        // A result that doesn't fit is still infinite.
+        assert_eq!(
+            TestUnit::Double.convert_to(1.5e308, &TestUnit::Half),
+            f64::INFINITY
+        );
+        // Subnormal intermediates keep full precision.
+        let tiny = f64::MIN_POSITIVE;
+        assert_eq!(TestUnit::Half.convert_to(tiny, &TestUnit::Half), tiny);
+        assert_eq!(
+            TestUnit::Half.convert_to(tiny * 3.0, &TestUnit::Double),
+            tiny * 0.75
+        );
     }
 }
