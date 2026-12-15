@@ -101,7 +101,7 @@ pub(crate) fn parse_value_and_unit<'a>(
     dimension: &str,
 ) -> Result<(&'a str, &'a str), QuantityParseError> {
     let s = s.trim_start();
-    let value_end = numeric_prefix_len(s);
+    let value_end = numeric_prefix_len(s.as_bytes());
 
     if value_end == 0 {
         return Err(QuantityParseError {
@@ -123,7 +123,7 @@ pub(crate) fn parse_value_and_unit<'a>(
     Ok((value_str, unit_str))
 }
 
-/// Returns the length of the longest prefix of `s` that looks like an `f64`
+/// Returns the length of the longest prefix of `bytes` that looks like an `f64`
 /// literal, or 0 if there is none.
 ///
 /// Follows the grammar `f64::from_str` accepts: an optional sign, then either
@@ -131,8 +131,7 @@ pub(crate) fn parse_value_and_unit<'a>(
 /// and an optional exponent. An `e`/`E` only counts as an exponent when
 /// digits follow it, so in `"10eV"` the number is `"10"` and the unit is
 /// `"eV"`. The prefix is all ASCII, so the result is a char boundary.
-fn numeric_prefix_len(s: &str) -> usize {
-    let bytes = s.as_bytes();
+pub(crate) fn numeric_prefix_len(bytes: &[u8]) -> usize {
     let mut i = 0;
     if matches!(bytes.first(), Some(b'+' | b'-')) {
         i += 1;
@@ -258,7 +257,8 @@ mod tests {
         );
 
         for candidate in &candidates {
-            let whole = numeric_prefix_len(candidate) == candidate.len() && !candidate.is_empty();
+            let whole = numeric_prefix_len(candidate.as_bytes()) == candidate.len()
+                && !candidate.is_empty();
             assert_eq!(
                 whole,
                 candidate.parse::<f64>().is_ok(),

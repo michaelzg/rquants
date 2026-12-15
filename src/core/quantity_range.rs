@@ -185,6 +185,11 @@ impl<Q: Quantity> QuantityRange<Q> {
     /// Returns None if the contraction would make lower >= upper.
     pub fn contract(&self, amount: Q) -> Option<Self> {
         let amount_primary = amount.to_primary();
+        if amount_primary == f64::INFINITY {
+            // Always empties the range. Returning here also avoids computing
+            // `inf - inf`, which is NaN, for an infinite bound.
+            return None;
+        }
         let new_lower = self.lower.to_primary() + amount_primary;
         let new_upper = self.upper.to_primary() - amount_primary;
         let lower = Q::new(
@@ -229,10 +234,14 @@ impl<Q: Quantity> QuantityRange<Q> {
                 let end = if i == n {
                     self.upper
                 } else {
-                    let candidate = Q::new(
-                        unit.convert_from_primary(lower + step_size * i as f64),
-                        unit,
-                    );
+                    // With an infinite lower bound every boundary is -inf;
+                    // adding an infinite step to it would give NaN instead.
+                    let boundary = if lower == f64::NEG_INFINITY {
+                        lower
+                    } else {
+                        lower + step_size * i as f64
+                    };
+                    let candidate = Q::new(unit.convert_from_primary(boundary), unit);
                     let candidate_primary = candidate.to_primary();
                     match candidate_primary.partial_cmp(&start.to_primary()) {
                         None | Some(Ordering::Less) => start,

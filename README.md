@@ -103,10 +103,12 @@ Use uom for embedded targets, generic numeric types, or zero-cost code.
 
 ## Verification
 
-Besides unit and property tests, rquants has [Kani](https://github.com/model-checker/kani)
-proofs for range invariants, unit conversion, `max`/`min`, exchange rates and parsing.
-They check every `f64`, including NaN, infinities and subnormals. Read
-[VERIFICATION.md](VERIFICATION.md) for what they cover and the bugs they found.
+Besides unit and property tests, rquants has [Kani](https://github.com/model-checking/kani)
+proofs for range invariants, `max`/`min`, conversion overflow, exchange rates and
+parsing. They check every `f64`, including NaN, infinities and subnormals. Conversion
+properties a solver can't prove are tested on every unit pair across the whole `f64`
+range instead. Read [VERIFICATION.md](VERIFICATION.md) for what each covers and the
+bugs they found.
 
 ## Coming from squants
 

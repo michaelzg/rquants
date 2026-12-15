@@ -256,6 +256,99 @@ macro_rules! exact_round_trip {
 
 with_all_dimensions!(exact_round_trip);
 
+/// Sorted probe values covering the whole `f64` range: every power of ten
+/// from the smallest subnormal to `f64::MAX`, their neighbors one ulp away,
+/// the range limits, zero and both signs.
+fn probe_values() -> Vec<f64> {
+    let mut magnitudes = vec![0.0, 5e-324, f64::MIN_POSITIVE, f64::MAX];
+    for exponent in -323..=308 {
+        let power: f64 = format!("1e{exponent}").parse().unwrap();
+        magnitudes.extend([power.next_down(), power, power.next_up()]);
+    }
+    let mut values: Vec<f64> = magnitudes
+        .iter()
+        .flat_map(|&m| [m, -m])
+        .filter(|v| v.is_finite())
+        .collect();
+    values.sort_by(f64::total_cmp);
+    values.dedup();
+    values
+}
+
+/// For every pair of units, converting never reorders two values (where both
+/// results are normal numbers), and never overflows when the true result is
+/// comfortably inside the `f64` range.
+///
+/// These are the conversion properties a solver cannot prove in reasonable
+/// time, so they are checked here on a dense set of probes instead, for
+/// every dimension rather than a sample. See `VERIFICATION.md`.
+fn check_conversions<D: Dimension>(probes: &[f64]) {
+    for &source in D::units() {
+        for &target in D::units() {
+            let ratio = source.conversion_factor() / target.conversion_factor();
+            let converted: Vec<f64> = probes
+                .iter()
+                .map(|&value| source.convert_to(value, &target))
+                .collect();
+
+            for (pair, values) in converted.windows(2).zip(probes.windows(2)) {
+                if pair[0].is_normal() && pair[1].is_normal() {
+                    assert!(
+                        pair[0] <= pair[1],
+                        "{}: {source:?} to {target:?} reorders {} and {}",
+                        D::name(),
+                        values[0],
+                        values[1],
+                    );
+                }
+            }
+
+            for (&value, &result) in probes.iter().zip(&converted) {
+                if (value * ratio).abs() < f64::MAX / 4.0 {
+                    assert!(
+                        result.is_finite(),
+                        "{}: {value} {source:?} to {target:?} overflowed",
+                        D::name(),
+                    );
+                }
+            }
+        }
+    }
+}
+
+macro_rules! conversion_properties {
+    ($($name:ident => $dimension:path;)+) => {
+        #[test]
+        fn conversion_is_monotone_and_never_overflows_spuriously_for_every_unit_pair() {
+            let probes = probe_values();
+            $(check_conversions::<$dimension>(&probes);)+
+        }
+    };
+}
+
+with_all_dimensions!(conversion_properties);
+
+#[test]
+fn temperature_conversion_is_monotone_for_every_scale_pair() {
+    let probes = probe_values();
+    for &source in TemperatureScale::ALL {
+        for &target in TemperatureScale::ALL {
+            let converted: Vec<f64> = probes
+                .iter()
+                .map(|&value| Temperature::new(value, source).to_scale(target))
+                .collect();
+            for (pair, values) in converted.windows(2).zip(probes.windows(2)) {
+                assert!(
+                    pair[0].partial_cmp(&pair[1]) != Some(std::cmp::Ordering::Greater),
+                    "{source:?} to {target:?} reorders {} and {}",
+                    values[0],
+                    values[1],
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn standard_traits_work_for_generated_quantities() {
     let total: Length = [Length::meters(1.0), Length::centimeters(50.0)]

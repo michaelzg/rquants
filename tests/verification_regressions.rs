@@ -63,6 +63,25 @@ fn range_contract_rejects_nan_amount() {
     assert!(range.contract(Length::meters(f64::NAN)).is_none());
 }
 
+/// Kani's NaN checks: contracting an infinite range by an infinite amount
+/// computed `inf - inf`. The result was already rejected; these pin the
+/// behavior now that the NaN is never computed.
+#[test]
+fn range_contract_by_infinite_amounts() {
+    let infinite = QuantityRange::new(
+        Length::meters(f64::NEG_INFINITY),
+        Length::meters(f64::INFINITY),
+    )
+    .unwrap();
+    assert!(infinite.contract(Length::meters(f64::INFINITY)).is_none());
+
+    let finite = QuantityRange::new(Length::meters(0.0), Length::meters(10.0)).unwrap();
+    assert!(finite.contract(Length::meters(f64::INFINITY)).is_none());
+    let expanded = finite.contract(Length::meters(f64::NEG_INFINITY)).unwrap();
+    assert_eq!(expanded.lower().value(), f64::NEG_INFINITY);
+    assert_eq!(expanded.upper().value(), f64::INFINITY);
+}
+
 /// Bug 3: max/min converted the winner to self's unit, which rounds.
 #[test]
 fn max_min_return_an_input_unchanged() {

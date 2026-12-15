@@ -1,6 +1,6 @@
 # Verification
 
-rquants uses [Kani](https://github.com/model-checker/kani), a bounded model
+rquants uses [Kani](https://github.com/model-checking/kani), a bounded model
 checker for Rust, to prove properties for **every** input in a domain, not a
 random sample of it. The proof harnesses are in
 [`src/verification.rs`](src/verification.rs). They compile only under
@@ -10,9 +10,14 @@ proofs` job.
 ```bash
 cargo install --locked kani-verifier
 cargo kani setup
-cargo kani                                   # all harnesses
-cargo kani --harness range_new_enforces_invariant   # one harness
+cargo kani                                        # all harnesses
+cargo kani --harness range_new_enforces_invariant # one harness
 ```
+
+All harnesses together take about 18 minutes with `cargo kani -j 4`; the
+slowest are `range_divide_in_two_partitions_exactly` and
+`max_min_return_an_input`, at 7 to 17 minutes each depending on load. Times
+in the table are from single runs on an Apple M-series laptop.
 
 ## What this adds over the other tests
 
@@ -27,26 +32,50 @@ of `1e-8`. That's a good check of everyday arithmetic, but it never reaches:
   `lower < upper`" or "the inverse of an exchange rate is a valid exchange
   rate".
 
-The harnesses target those gaps. Each one checks a contract that the docs
-already promise, or that callers rely on, for all inputs of its type.
+The harnesses and tests below target those gaps. Each one checks a contract
+that the docs already promise, or that callers rely on.
 
 ### Kani harnesses
 
-| Harness | Property | Inputs |
-| --- | --- | --- |
-| `range_new_enforces_invariant` | `QuantityRange::new` returns `Ok` only when `lower < upper` | every `f64` × every length unit, for both bounds |
-| `range_contract_preserves_invariant` | `contract` returns `Some` only for a valid range | every valid range × every amount |
-| `range_divide_partitions_exactly` | `divide(n)` returns `n` contiguous, ordered, NaN-free parts that start at `lower` and end at `upper` | every valid range, `n` from 1 to 3 |
-| `{length,energy,information}_max_min_return_an_input` | `max`/`min` return one of their inputs, bit for bit, and it's ≥ (or ≤) both | every `f64` × every unit, for both inputs |
-| `{length,energy,information}_conversion_no_spurious_overflow` | a conversion whose true result fits in an `f64` never returns ±inf | every finite `f64` × every unit pair |
-| `{length,energy,information}_conversion_is_monotone` | converting never reorders two values, when both results are normal numbers | every pair of `f64` × every unit pair |
-| `temperature_conversion_is_monotone` | converting scales never reorders two temperatures | every pair of `f64` × every scale pair |
-| `exchange_rate_inverse_is_valid` | `inverse()` of a valid rate is a valid rate | every `f64` rate × every currency pair |
-| `parse_split_never_panics` | splitting a string into value and unit never panics, and a successful split is well formed | every UTF-8 string up to 6 bytes |
+| Harness | Property | Inputs | Time |
+| --- | --- | --- | --- |
+| `range_new_enforces_invariant` | `QuantityRange::new` returns `Ok` only when `lower < upper` | every `f64` × every exact unit, for both bounds | 1.5 min |
+| `range_contract_preserves_invariant` | `contract` returns `Some` only for a valid range | every valid range × every amount | 36 s |
+| `range_divide_in_two_partitions_exactly` | `divide(2)` returns 2 contiguous, ordered, NaN-free parts that start at `lower` and end at `upper` | every valid range | 12–17 min |
+| `max_min_return_an_input` | `max`/`min` return one of their inputs, bit for bit, and it's ≥ (or ≤) both | every `f64` × every exact unit, for both inputs | 7–11 min |
+| `conversion_no_spurious_overflow` | a conversion whose true result fits in an `f64` never returns ±inf | every finite `f64` × every exact unit pair | 6 s |
+| `exchange_rate_inverse_is_valid` | `inverse()` of a valid rate is a valid rate | every `f64` rate × every currency pair | 17 s |
+| `parse_number_prefix_is_ascii_and_in_bounds` | the number scanner stays in bounds and consumes only ASCII, so the value/unit split is always on a char boundary | every byte string up to 12 bytes | 48 s |
+| `parse_split_never_panics` | splitting a string into value and unit never panics, and a successful split is well formed | every UTF-8 string up to 4 bytes | 4–7.5 min |
+| `exact_units_include_several_units` | sanity check: the exact units below include more than the primary unit | | <1 s |
 
-The generic harnesses run for length (factors from `1e-10` to `3e16`), energy
-(`1.6e-19` for electron volts) and information (powers of 2 and 10), which
-together cover the widest range of conversion factors.
+**Exact units.** The quantity harnesses use the units of `Information` whose
+conversion factor is a power of two: bits, bytes, and KiB through EiB, eight
+units in all. Multiplying by a power of two only changes the exponent, which the
+solver handles quickly, and still overflows to infinity and rounds into the
+subnormal range at the ends of the `f64` range. With any other factor, one
+symbolic multiplication is enough to keep the solver busy for hours. The code
+under test is generated by one macro for every dimension and doesn't depend
+on the factor, so these harnesses cover its logic everywhere. Rounding with
+other factors is covered by the tests below.
+
+### Tested instead of proved
+
+Some properties need the solver to reason about floating-point
+multiplication itself. Even "`a <= b` implies `a * 0.3048 <= b * 0.3048`"
+didn't finish in 10 minutes with any of CaDiCaL, Bitwuzla or Z3. These are
+checked by deterministic tests on every `cargo test` run instead, for every
+unit pair of every dimension:
+
+- `conversion_is_monotone_and_never_overflows_spuriously_for_every_unit_pair`
+  (`tests/quantity_properties.rs`): 3,797 probe values covering the
+  whole `f64` range (every power of ten from `5e-324` to `f64::MAX`, each
+  one's neighbors an ulp away, both signs), converted between every pair of
+  units. Converting never reorders two probes whose results are normal, and
+  never overflows when the true result is comfortably inside the `f64`
+  range.
+- `temperature_conversion_is_monotone_for_every_scale_pair`: the same probes
+  between every pair of temperature scales.
 
 ### Exhaustive tests
 
@@ -91,7 +120,8 @@ outside it. In a sweep of 7,000 simple ranges in feet and inches, 1,002 had
 mismatched endpoints. Infinite ranges produced NaN parts
 (`-inf + inf * 0`), and `[-f64::MAX, f64::MAX)` overflowed its step size.
 
-- Caught by: `range_divide_partitions_exactly`
+- Caught by: `range_divide_in_two_partitions_exactly` and
+  `range_divide_covers_exactly_the_range`
 - Fix: the first and last parts reuse the original bounds. Each interior
   boundary is computed once and shared by the parts on either side, and is
   clamped so rounding can't put it out of order. The step falls back to
@@ -105,7 +135,7 @@ to `a`, so `a.max(b) < b`. In 100,000 samples, 7,705 broke "max is at least
 both inputs". The conversion could also overflow:
 `Length::nanometers(1.0).max(Length::meters(2e300))` returned `inf nm`.
 
-- Caught by: `*_max_min_return_an_input`
+- Caught by: `max_min_return_an_input`
 - Fix: `max` and `min` return the winning input unchanged, the same contract
   as `Ord::max`. **Behavior change:** the result keeps the winner's unit
   instead of taking `self`'s unit. It compares the same as before.
@@ -118,15 +148,17 @@ Conversions go through the primary unit, so
 At the other end, `1e-300 eV` in MeV went through a subnormal number of
 joules and lost most of its precision.
 
-- Caught by: `*_conversion_no_spurious_overflow`
+- Caught by: `conversion_no_spurious_overflow` (for example `1e300 EiB` to
+  `EiB`) and
+  `conversion_is_monotone_and_never_overflows_spuriously_for_every_unit_pair`
 - Fix: when the value in the primary unit would overflow or be subnormal,
   `convert_to` runs the same two steps on the value scaled by `2^±600`, then
   scales back. Scaling by a power of two is exact, so the result is the one
   the usual path would give with unlimited exponent range. Conversions that
   stay in the normal range take the usual path and give bit-identical results
   to before (`conversion_results_unchanged_in_normal_range`).
-  `*_conversion_is_monotone` checks the fix doesn't reorder values where the
-  two paths meet.
+  The probe test checks the fix doesn't reorder values where the two paths
+  meet.
 
 ### 5. `CurrencyExchangeRate::inverse()` could return an infinite rate
 
@@ -187,18 +219,34 @@ and have no way to report failure:
 
 **Not fixed here.** The fix is to make these methods return `Option` or
 `Result`, which changes the public API, so it needs a maintainer decision.
-Until then, `range_divide_partitions_exactly` checks `lower <= upper` for
+Until then, the `divide` harness checks `lower <= upper` for
 each part rather than `<`, and there's no harness for `shift` or `expand`.
 The README lists this under Limitations.
+
+### 10. `contract` and `divide` computed NaN internally
+
+Kani flags any operation that turns non-NaN inputs into NaN. Contracting
+`[-inf, inf)` by `+inf` computed `-inf + inf`, and dividing a range with a
+`-inf` lower bound computed `-inf + inf * i`. Both NaNs were caught by later
+checks, so results were correct, but only by accident of those checks.
+
+- Caught by: Kani's built-in NaN checks in
+  `range_contract_preserves_invariant` and `range_divide_in_two_partitions_exactly`
+- Fix: contracting by `+inf` returns `None` up front (it always empties the
+  range), and with a `-inf` lower bound every interior boundary is `-inf`.
+  Results are unchanged (`range_contract_by_infinite_amounts`).
 
 ## Limits of these proofs
 
 - Kani proves each harness for the inputs it covers, up to the loop bounds in
-  `#[kani::unwind]`. `parse_split_never_panics` covers strings up to 6 bytes,
-  and `range_divide_partitions_exactly` covers `n` up to 3. The logic doesn't
-  depend on length beyond those sizes, but the proof doesn't cover them.
-- The generic harnesses run for three dimensions. The other dimensions come
-  from the same macro and differ only in their conversion factors.
+  `#[kani::unwind]`. `parse_split_never_panics` covers strings up to 4 bytes
+  (every UTF-8 character width) and the scanner harness up to 12. The
+  `divide` harness covers 2 parts; 3 or 4 parts don't finish in 25 minutes,
+  so `range_divide_covers_exactly_the_range` tests 1 to 7 parts instead. The logic doesn't depend on length
+  beyond those sizes, but the proofs don't cover them.
+- The quantity harnesses use exact (power-of-two) units of one dimension,
+  for the reason above. Conversion rounding with other factors is tested, not
+  proved.
 - Floating-point results are checked for ordering, finiteness and exact
   identity, not for accuracy to the nearest ulp. The proptest suite still
   checks accuracy.
