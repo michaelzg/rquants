@@ -39,6 +39,8 @@ impl CurrencyExchangeRate {
     /// - base and counter currencies are the same
     /// - rate is not finite
     /// - rate is not strictly positive
+    /// - rate is so small or so large that its reciprocal is subnormal or
+    ///   infinite, which would make [`inverse`](Self::inverse) invalid
     pub fn try_new(base: Currency, counter: Currency, rate: f64) -> Result<Self, QuantityError> {
         if base == counter {
             return Err(QuantityError::UnsupportedOperation(
@@ -53,6 +55,12 @@ impl CurrencyExchangeRate {
         if rate <= 0.0 {
             return Err(QuantityError::ConversionError(
                 "Exchange rate must be greater than zero".to_string(),
+            ));
+        }
+        if !(rate.is_normal() && rate.recip().is_normal()) {
+            return Err(QuantityError::ConversionError(
+                "Exchange rate and its inverse must both be normal floating-point numbers"
+                    .to_string(),
             ));
         }
         Ok(Self {

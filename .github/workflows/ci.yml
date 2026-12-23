@@ -20,3 +20,15 @@ jobs:
         run: cargo test --all-targets --all-features
       - name: Doc tests
         run: cargo test --doc
+
+  kani:
+    name: Kani proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Kani proof harnesses
+        uses: model-checking/kani-github-action@v1
+        with:
+          # Run harnesses in parallel; the slowest takes about 17 minutes.
+          args: -j --output-format terse

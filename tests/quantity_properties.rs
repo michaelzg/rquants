@@ -139,7 +139,9 @@ macro_rules! quantity_properties {
     };
 }
 
-quantity_properties! {
+macro_rules! with_all_dimensions {
+    ($callback:ident) => {
+        $callback! {
     dimensionless_properties => rquants::core::dimensionless::DimensionlessDimension;
     capacitance_properties => rquants::electro::capacitance::CapacitanceDimension;
     conductivity_properties => rquants::electro::conductivity::ConductivityDimension;
@@ -193,6 +195,158 @@ quantity_properties! {
     thermal_capacity_properties => rquants::thermal::thermal_capacity::ThermalCapacityDimension;
     frequency_properties => rquants::time::frequency::FrequencyDimension;
     time_properties => rquants::time::time::TimeDimension;
+        }
+    };
+}
+
+with_all_dimensions!(quantity_properties);
+
+/// Values the proptest ranges above never reach.
+const EDGE_VALUES: &[f64] = &[
+    0.0,
+    -0.0,
+    1.5,
+    -2.25,
+    1e-300,
+    f64::MIN_POSITIVE,
+    5e-324,
+    f64::MAX,
+    f64::MIN,
+    f64::INFINITY,
+    f64::NEG_INFINITY,
+    f64::NAN,
+];
+
+/// Same bits, treating every NaN as equal.
+fn same_value(left: f64, right: f64) -> bool {
+    left.to_bits() == right.to_bits() || (left.is_nan() && right.is_nan())
+}
+
+/// For every unit, `Display` output parses back to the same value and unit,
+/// bit for bit, both as printed (`"10 eV"`) and without the space (`"10eV"`).
+fn check_exact_round_trip<D: Dimension>() {
+    for &unit in D::units() {
+        for &value in EDGE_VALUES {
+            let quantity = D::Quantity::new(value, unit);
+            let spaced = quantity.to_string();
+            let compact = spaced.replacen(' ', "", 1);
+            for rendered in [&spaced, &compact] {
+                let parsed = D::parse(rendered)
+                    .unwrap_or_else(|err| panic!("{}: parse {rendered:?}: {err}", D::name()));
+                assert_eq!(parsed.unit(), unit, "{}: unit of {rendered:?}", D::name());
+                assert!(
+                    same_value(parsed.value(), value),
+                    "{}: {rendered:?} parsed as {}",
+                    D::name(),
+                    parsed.value()
+                );
+            }
+        }
+    }
+}
+
+macro_rules! exact_round_trip {
+    ($($name:ident => $dimension:path;)+) => {
+        #[test]
+        fn display_parse_round_trip_is_exact_for_every_unit() {
+            $(check_exact_round_trip::<$dimension>();)+
+        }
+    };
+}
+
+with_all_dimensions!(exact_round_trip);
+
+/// Sorted probe values covering the whole `f64` range: every power of ten
+/// from the smallest subnormal to `f64::MAX`, their neighbors one ulp away,
+/// the range limits, zero and both signs.
+fn probe_values() -> Vec<f64> {
+    let mut magnitudes = vec![0.0, 5e-324, f64::MIN_POSITIVE, f64::MAX];
+    for exponent in -323..=308 {
+        let power: f64 = format!("1e{exponent}").parse().unwrap();
+        magnitudes.extend([power.next_down(), power, power.next_up()]);
+    }
+    let mut values: Vec<f64> = magnitudes
+        .iter()
+        .flat_map(|&m| [m, -m])
+        .filter(|v| v.is_finite())
+        .collect();
+    values.sort_by(f64::total_cmp);
+    values.dedup();
+    values
+}
+
+/// For every pair of units, converting never reorders two values (where both
+/// results are normal numbers), and never overflows when the true result is
+/// comfortably inside the `f64` range.
+///
+/// These are the conversion properties a solver cannot prove in reasonable
+/// time, so they are checked here on a dense set of probes instead, for
+/// every dimension rather than a sample. See `VERIFICATION.md`.
+fn check_conversions<D: Dimension>(probes: &[f64]) {
+    for &source in D::units() {
+        for &target in D::units() {
+            let ratio = source.conversion_factor() / target.conversion_factor();
+            let converted: Vec<f64> = probes
+                .iter()
+                .map(|&value| source.convert_to(value, &target))
+                .collect();
+
+            for (pair, values) in converted.windows(2).zip(probes.windows(2)) {
+                if pair[0].is_normal() && pair[1].is_normal() {
+                    assert!(
+                        pair[0] <= pair[1],
+                        "{}: {source:?} to {target:?} reorders {} and {}",
+                        D::name(),
+                        values[0],
+                        values[1],
+                    );
+                }
+            }
+
+            for (&value, &result) in probes.iter().zip(&converted) {
+                if (value * ratio).abs() < f64::MAX / 4.0 {
+                    assert!(
+                        result.is_finite(),
+                        "{}: {value} {source:?} to {target:?} overflowed",
+                        D::name(),
+                    );
+                }
+            }
+        }
+    }
+}
+
+macro_rules! conversion_properties {
+    ($($name:ident => $dimension:path;)+) => {
+        #[test]
+        fn conversion_is_monotone_and_never_overflows_spuriously_for_every_unit_pair() {
+            let probes = probe_values();
+            $(check_conversions::<$dimension>(&probes);)+
+        }
+    };
+}
+
+with_all_dimensions!(conversion_properties);
+
+#[test]
+fn temperature_conversion_is_monotone_for_every_scale_pair() {
+    let probes = probe_values();
+    for &source in TemperatureScale::ALL {
+        for &target in TemperatureScale::ALL {
+            let converted: Vec<f64> = probes
+                .iter()
+                .map(|&value| Temperature::new(value, source).to_scale(target))
+                .collect();
+            for (pair, values) in converted.windows(2).zip(probes.windows(2)) {
+                assert!(
+                    pair[0].partial_cmp(&pair[1]) != Some(std::cmp::Ordering::Greater),
+                    "{source:?} to {target:?} reorders {} and {}",
+                    values[0],
+                    values[1],
+                );
+            }
+        }
+    }
 }
 
 #[test]

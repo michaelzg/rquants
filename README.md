@@ -95,8 +95,20 @@ Use uom for embedded targets, generic numeric types, or zero-cost code.
 - `Money + Money` returns `Result`. Different currencies give an error.
 - `Temperature` does not implement `Quantity`, because its conversions are not linear.
 - Some squants quantities are not available yet, for example `Torque` and `VolumeFlow`.
+- `QuantityRange::shift`, `expand`, `increment`, `decrement` and `divide` can return an
+  empty or inverted range, for example when you expand by a negative amount.
+  See [VERIFICATION.md](VERIFICATION.md#9-range-operations-can-break-the-lower--upper-invariant-open).
 - Unit and currency enums are `#[non_exhaustive]`. New units can come in minor releases.
   When you match on a unit, add a `_` arm.
+
+## Verification
+
+Besides unit and property tests, rquants has [Kani](https://github.com/model-checking/kani)
+proofs for range invariants, `max`/`min`, conversion overflow, exchange rates and
+parsing. They check every `f64`, including NaN, infinities and subnormals. Conversion
+properties a solver can't prove are tested on every unit pair across the whole `f64`
+range instead. Read [VERIFICATION.md](VERIFICATION.md) for what each covers and the
+bugs they found.
 
 ## Coming from squants
 

@@ -171,20 +171,26 @@ pub trait Quantity: Clone + Copy + Debug + Display + PartialEq + PartialOrd {
     }
 
     /// Returns the maximum of this quantity and another.
+    ///
+    /// The result is one of the two inputs, unchanged, in its own unit.
+    /// Converting it would round, and could make the result smaller than
+    /// the input it came from.
     fn max(&self, other: Self) -> Self {
         if self.compare(&other) == Ordering::Greater {
             *self
         } else {
-            other.in_unit(self.unit())
+            other
         }
     }
 
     /// Returns the minimum of this quantity and another.
+    ///
+    /// The result is one of the two inputs, unchanged, in its own unit.
     fn min(&self, other: Self) -> Self {
         if self.compare(&other) == Ordering::Less {
             *self
         } else {
-            other.in_unit(self.unit())
+            other
         }
     }
 

@@ -67,6 +67,9 @@ pub mod systems;
 pub mod thermal;
 pub mod time;
 
+#[cfg(kani)]
+mod verification;
+
 // Re-export commonly used items at crate root
 pub use crate::core::error::{QuantityError, QuantityParseError};
 pub use crate::core::{Dimension, Quantity, UnitOfMeasure};
