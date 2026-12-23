@@ -287,15 +287,13 @@ impl Neg for Temperature {
 
 // Cross-quantity: Temperature * ThermalCapacity = Energy
 use super::thermal_capacity::ThermalCapacity;
-use crate::core::Quantity;
-use crate::energy::{Energy, EnergyUnit};
+use crate::energy::Energy;
 
 impl Mul<ThermalCapacity> for Temperature {
     type Output = Energy;
 
     fn mul(self, rhs: ThermalCapacity) -> Self::Output {
-        let joules = self.to_kelvin_scale() * rhs.to_joules_per_kelvin();
-        Energy::new(joules, EnergyUnit::Joules)
+        rhs * self
     }
 }
 
@@ -323,110 +321,5 @@ impl TemperatureConversions for f64 {
     }
     fn rankine(self) -> Temperature {
         Temperature::rankine(self)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_celsius_to_fahrenheit_scale() {
-        let t = Temperature::celsius(100.0);
-        assert!((t.to_fahrenheit_scale() - 212.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_fahrenheit_to_celsius_scale() {
-        let t = Temperature::fahrenheit(32.0);
-        assert!((t.to_celsius_scale() - 0.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_celsius_to_kelvin_scale() {
-        let t = Temperature::celsius(0.0);
-        assert!((t.to_kelvin_scale() - 273.15).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_kelvin_to_celsius_scale() {
-        let t = Temperature::kelvin(373.15);
-        assert!((t.to_celsius_scale() - 100.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_fahrenheit_to_kelvin_scale() {
-        let t = Temperature::fahrenheit(32.0);
-        assert!((t.to_kelvin_scale() - 273.15).abs() < 0.01);
-    }
-
-    #[test]
-    fn test_kelvin_to_rankine_scale() {
-        let t = Temperature::kelvin(300.0);
-        assert!((t.to_rankine_scale() - 540.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_absolute_zero() {
-        let t = Temperature::kelvin(0.0);
-        assert!((t.to_celsius_scale() - (-273.15)).abs() < 1e-10);
-        assert!((t.to_fahrenheit_scale() - (-459.67)).abs() < 0.01);
-        assert!((t.to_rankine_scale() - 0.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_degree_conversions() {
-        // 5 degrees C = 9 degrees F
-        let t = Temperature::celsius(5.0);
-        assert!((t.to_fahrenheit_degrees() - 9.0).abs() < 1e-10);
-
-        // 1 degree K = 1 degree C
-        let t = Temperature::kelvin(1.0);
-        assert!((t.to_celsius_degrees() - 1.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_mixed_scale_subtraction() {
-        // 100°F - 5°C (as degrees) = 100 - 9 = 91°F
-        let t = Temperature::fahrenheit(100.0) - Temperature::celsius(5.0);
-        assert!((t.value() - 91.0).abs() < 1e-10);
-        assert_eq!(t.scale(), TemperatureScale::Fahrenheit);
-    }
-
-    #[test]
-    fn test_mixed_scale_addition() {
-        // 50°F + 10°C (as degrees) = 50 + 18 = 68°F
-        let t = Temperature::fahrenheit(50.0) + Temperature::celsius(10.0);
-        assert!((t.value() - 68.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_temperature_comparison() {
-        let boiling_c = Temperature::celsius(100.0);
-        let boiling_f = Temperature::fahrenheit(212.0);
-        assert!((boiling_c.to_kelvin_scale() - boiling_f.to_kelvin_scale()).abs() < 1e-10);
-
-        let freezing = Temperature::celsius(0.0);
-        assert!(freezing < boiling_c);
-    }
-
-    #[test]
-    fn test_display() {
-        let k = Temperature::kelvin(300.0);
-        assert_eq!(format!("{}", k), "300 K");
-
-        let c = Temperature::celsius(100.0);
-        assert_eq!(format!("{}", c), "100°C");
-
-        let f = Temperature::fahrenheit(72.0);
-        assert_eq!(format!("{}", f), "72°F");
-    }
-
-    #[test]
-    fn test_in_scale() {
-        let t = Temperature::celsius(100.0);
-        let t_f = t.in_fahrenheit();
-        assert_eq!(t_f.scale(), TemperatureScale::Fahrenheit);
-        assert!((t_f.value() - 212.0).abs() < 1e-10);
     }
 }

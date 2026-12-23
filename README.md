@@ -98,12 +98,15 @@ Use uom for embedded targets, generic numeric types, or zero-cost code.
 - `QuantityRange::shift`, `expand`, `increment`, `decrement` and `divide` can return an
   empty or inverted range, for example when you expand by a negative amount.
   See [VERIFICATION.md](VERIFICATION.md#9-range-operations-can-break-the-lower--upper-invariant-open).
+- `ElectricPotential / Power` and `ElectricPotential / Energy` compute the inverse, as squants
+  does. See [VERIFICATION.md](VERIFICATION.md#15-dividing-a-potential-by-a-power-or-energy-is-inverted-open).
+- `Money / Price` does not check that the currencies match.
 - Unit and currency enums are `#[non_exhaustive]`. New units can come in minor releases.
   When you match on a unit, add a `_` arm.
 
 ## Verification
 
-Besides unit and property tests, rquants has [Kani](https://github.com/model-checking/kani)
+Property tests in [tests](tests) cover every quantity, unit and operator. rquants also has [Kani](https://github.com/model-checking/kani)
 proofs for range invariants, `max`/`min`, conversion overflow, exchange rates and
 parsing. They check every `f64`, including NaN, infinities and subnormals. Conversion
 properties a solver can't prove are tested on every unit pair across the whole `f64`

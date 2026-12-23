@@ -43,58 +43,6 @@ impl Money {
         self.currency
     }
 
-    // Constructors for common currencies
-
-    /// Creates a Money in US Dollars.
-    pub fn usd(amount: f64) -> Self {
-        Self::new(amount, Currency::USD)
-    }
-
-    /// Creates a Money in Euros.
-    pub fn eur(amount: f64) -> Self {
-        Self::new(amount, Currency::EUR)
-    }
-
-    /// Creates a Money in British Pounds.
-    pub fn gbp(amount: f64) -> Self {
-        Self::new(amount, Currency::GBP)
-    }
-
-    /// Creates a Money in Japanese Yen.
-    pub fn jpy(amount: f64) -> Self {
-        Self::new(amount, Currency::JPY)
-    }
-
-    /// Creates a Money in Swiss Francs.
-    pub fn chf(amount: f64) -> Self {
-        Self::new(amount, Currency::CHF)
-    }
-
-    /// Creates a Money in Canadian Dollars.
-    pub fn cad(amount: f64) -> Self {
-        Self::new(amount, Currency::CAD)
-    }
-
-    /// Creates a Money in Australian Dollars.
-    pub fn aud(amount: f64) -> Self {
-        Self::new(amount, Currency::AUD)
-    }
-
-    /// Creates a Money in Chinese Yuan.
-    pub fn cny(amount: f64) -> Self {
-        Self::new(amount, Currency::CNY)
-    }
-
-    /// Creates a Money in Indian Rupees.
-    pub fn inr(amount: f64) -> Self {
-        Self::new(amount, Currency::INR)
-    }
-
-    /// Creates a Money in Bitcoin.
-    pub fn btc(amount: f64) -> Self {
-        Self::new(amount, Currency::BTC)
-    }
-
     /// Returns a formatted string with the currency symbol.
     ///
     /// # Example
@@ -106,13 +54,8 @@ impl Money {
     /// assert_eq!(money.to_formatted_string(), "$123.46");
     /// ```
     pub fn to_formatted_string(&self) -> String {
-        let decimals = self.currency.format_decimals();
-        format!(
-            "{}{:.decimals$}",
-            self.currency.symbol(),
-            self.amount,
-            decimals = decimals as usize
-        )
+        let decimals = self.currency.format_decimals() as usize;
+        format!("{}{:.decimals$}", self.currency.symbol(), self.amount)
     }
 
     /// Checks if this money can be operated with another (same currency).
@@ -227,184 +170,54 @@ impl Neg for Money {
     }
 }
 
-/// Extension trait for creating Money quantities from numeric types.
-pub trait MoneyConversions {
+macro_rules! money_constructors {
+    ($($(#[$meta:meta])* $ctor:ident => $currency:ident;)+) => {
+        impl Money {
+            $(
+                $(#[$meta])*
+                pub fn $ctor(amount: f64) -> Self {
+                    Self::new(amount, Currency::$currency)
+                }
+            )+
+        }
+
+        /// Extension trait for creating Money quantities from numeric types.
+        pub trait MoneyConversions {
+            $(
+                $(#[$meta])*
+                fn $ctor(self) -> Money;
+            )+
+        }
+
+        impl MoneyConversions for f64 {
+            $(
+                fn $ctor(self) -> Money {
+                    Money::$ctor(self)
+                }
+            )+
+        }
+    };
+}
+
+money_constructors! {
     /// Creates Money in US Dollars.
-    fn usd(self) -> Money;
+    usd => USD;
     /// Creates Money in Euros.
-    fn eur(self) -> Money;
+    eur => EUR;
     /// Creates Money in British Pounds.
-    fn gbp(self) -> Money;
+    gbp => GBP;
     /// Creates Money in Japanese Yen.
-    fn jpy(self) -> Money;
+    jpy => JPY;
     /// Creates Money in Swiss Francs.
-    fn chf(self) -> Money;
+    chf => CHF;
     /// Creates Money in Canadian Dollars.
-    fn cad(self) -> Money;
+    cad => CAD;
     /// Creates Money in Australian Dollars.
-    fn aud(self) -> Money;
+    aud => AUD;
     /// Creates Money in Chinese Yuan.
-    fn cny(self) -> Money;
+    cny => CNY;
     /// Creates Money in Indian Rupees.
-    fn inr(self) -> Money;
+    inr => INR;
     /// Creates Money in Bitcoin.
-    fn btc(self) -> Money;
-}
-
-impl MoneyConversions for f64 {
-    fn usd(self) -> Money {
-        Money::usd(self)
-    }
-    fn eur(self) -> Money {
-        Money::eur(self)
-    }
-    fn gbp(self) -> Money {
-        Money::gbp(self)
-    }
-    fn jpy(self) -> Money {
-        Money::jpy(self)
-    }
-    fn chf(self) -> Money {
-        Money::chf(self)
-    }
-    fn cad(self) -> Money {
-        Money::cad(self)
-    }
-    fn aud(self) -> Money {
-        Money::aud(self)
-    }
-    fn cny(self) -> Money {
-        Money::cny(self)
-    }
-    fn inr(self) -> Money {
-        Money::inr(self)
-    }
-    fn btc(self) -> Money {
-        Money::btc(self)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_money_creation() {
-        let m = Money::usd(100.0);
-        assert_eq!(m.to_amount(), 100.0);
-        assert_eq!(m.currency(), Currency::USD);
-    }
-
-    #[test]
-    fn test_money_display() {
-        let m = Money::usd(100.50);
-        assert_eq!(format!("{}", m), "100.5 USD");
-    }
-
-    #[test]
-    fn test_money_formatted_string() {
-        let m = Money::usd(123.456);
-        assert_eq!(m.to_formatted_string(), "$123.46");
-
-        let yen = Money::jpy(1234.567);
-        assert_eq!(yen.to_formatted_string(), "¥1235");
-    }
-
-    #[test]
-    fn test_money_arithmetic_same_currency() {
-        let m1 = Money::usd(100.0);
-        let m2 = Money::usd(50.0);
-
-        let sum = (m1 + m2).unwrap();
-        assert_eq!(sum.to_amount(), 150.0);
-
-        let diff = (m1 - m2).unwrap();
-        assert_eq!(diff.to_amount(), 50.0);
-
-        let product = m1 * 2.0;
-        assert_eq!(product.to_amount(), 200.0);
-
-        let quotient = m1 / 2.0;
-        assert_eq!(quotient.to_amount(), 50.0);
-
-        let ratio = (m1 / m2).unwrap();
-        assert_eq!(ratio, 2.0);
-    }
-
-    #[test]
-    fn test_money_checked_arithmetic() {
-        let m1 = Money::usd(100.0);
-        let m2 = Money::usd(50.0);
-
-        assert_eq!(m1.checked_add(m2).unwrap().to_amount(), 150.0);
-        assert_eq!(m1.checked_sub(m2).unwrap().to_amount(), 50.0);
-        assert_eq!(m1.checked_ratio(m2).unwrap(), 2.0);
-    }
-
-    #[test]
-    fn test_money_checked_arithmetic_different_currency() {
-        let m1 = Money::usd(100.0);
-        let m2 = Money::eur(50.0);
-
-        assert!(m1.checked_add(m2).is_err());
-        assert!(m1.checked_sub(m2).is_err());
-        assert!(m1.checked_ratio(m2).is_err());
-    }
-
-    #[test]
-    fn test_money_arithmetic_different_currency_add() {
-        let m1 = Money::usd(100.0);
-        let m2 = Money::eur(50.0);
-        let result = m1 + m2;
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_money_arithmetic_different_currency_div() {
-        let m1 = Money::usd(100.0);
-        let m2 = Money::eur(50.0);
-        let result = m1 / m2;
-        assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_money_conversions_trait() {
-        let m1 = 100.0.usd();
-        assert_eq!(m1.to_amount(), 100.0);
-        assert_eq!(m1.currency(), Currency::USD);
-
-        let m2 = 50.0.eur();
-        assert_eq!(m2.to_amount(), 50.0);
-        assert_eq!(m2.currency(), Currency::EUR);
-    }
-
-    #[test]
-    fn test_money_equality() {
-        let m1 = Money::usd(100.0);
-        let m2 = Money::usd(100.0);
-        let m3 = Money::usd(50.0);
-        let m4 = Money::eur(100.0);
-
-        assert_eq!(m1, m2);
-        assert_ne!(m1, m3);
-        assert_ne!(m1, m4);
-    }
-
-    #[test]
-    fn test_money_comparison() {
-        let m1 = Money::usd(100.0);
-        let m2 = Money::usd(50.0);
-        let m3 = Money::eur(100.0);
-
-        assert!(m1 > m2);
-        assert!(m2 < m1);
-        assert_eq!(m1.partial_cmp(&m3), None); // Different currencies
-    }
-
-    #[test]
-    fn test_money_negation() {
-        let m = Money::usd(100.0);
-        let neg = -m;
-        assert_eq!(neg.to_amount(), -100.0);
-    }
+    btc => BTC;
 }

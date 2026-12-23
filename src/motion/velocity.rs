@@ -1,9 +1,7 @@
 //! Velocity quantity and units.
 
-use crate::core::Quantity;
 use crate::space::length::Length;
 use crate::time::Time;
-use std::ops::{Div, Mul};
 
 // Conversion factors to m/s
 const SECONDS_PER_HOUR: f64 = 3600.0;
@@ -12,6 +10,7 @@ const KM_PER_M: f64 = 1000.0;
 const FT_PER_M: f64 = 0.3048;
 const MILE_PER_M: f64 = 1609.344;
 const NAUTICAL_MILE_PER_M: f64 = 1852.0;
+
 crate::quantity! {
     /// A quantity of velocity (rate of change of position).
     ///
@@ -97,80 +96,10 @@ crate::quantity! {
         }
     }
 }
+
 impl Velocity {
     /// Creates a Velocity from length and time.
     pub fn from_length_and_time(length: Length, time: Time) -> Self {
-        let mps = length.to_meters() / time.to_seconds();
-        Self::new(mps, VelocityUnit::MetersPerSecond)
-    }
-}
-
-// Velocity * Time = Length
-impl Mul<Time> for Velocity {
-    type Output = Length;
-
-    fn mul(self, rhs: Time) -> Self::Output {
-        let meters = self.to_meters_per_second() * rhs.to_seconds();
-        Length::meters(meters)
-    }
-}
-
-// Length / Time = Velocity
-impl Div<Time> for Length {
-    type Output = Velocity;
-
-    fn div(self, rhs: Time) -> Self::Output {
-        Velocity::from_length_and_time(self, rhs)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_velocity_creation() {
-        let v = Velocity::meters_per_second(10.0);
-        assert_eq!(v.value(), 10.0);
-        assert_eq!(v.unit(), VelocityUnit::MetersPerSecond);
-    }
-
-    #[test]
-    fn test_velocity_conversions() {
-        let v = Velocity::meters_per_second(1.0);
-        assert!((v.to_kilometers_per_hour() - 3.6).abs() < 0.001);
-
-        let v2 = Velocity::kilometers_per_hour(3.6);
-        assert!((v2.to_meters_per_second() - 1.0).abs() < 0.001);
-    }
-
-    #[test]
-    fn test_velocity_times_time() {
-        let v = Velocity::meters_per_second(10.0);
-        let t = Time::seconds(5.0);
-        let d = v * t;
-        assert_eq!(d.to_meters(), 50.0);
-    }
-
-    #[test]
-    fn test_length_divided_by_time() {
-        let d = Length::meters(100.0);
-        let t = Time::seconds(10.0);
-        let v = d / t;
-        assert_eq!(v.to_meters_per_second(), 10.0);
-    }
-
-    #[test]
-    fn test_mph_conversion() {
-        let v = Velocity::miles_per_hour(60.0);
-        // 60 mph ≈ 26.82 m/s
-        assert!((v.to_meters_per_second() - 26.8224).abs() < 0.001);
-    }
-
-    #[test]
-    fn test_knots_conversion() {
-        let v = Velocity::knots(1.0);
-        // 1 knot = 1852/3600 m/s ≈ 0.5144 m/s
-        assert!((v.to_meters_per_second() - 0.5144).abs() < 0.001);
+        length / time
     }
 }

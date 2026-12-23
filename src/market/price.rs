@@ -73,8 +73,7 @@ impl<Q: Quantity + Mul<f64, Output = Q>> Price<Q> {
     /// assert_eq!(qty.value(), 2.5);
     /// ```
     pub fn in_currency(&self, money: Money) -> Q {
-        let ratio = money.to_amount() / self.money.to_amount();
-        self.quantity * ratio
+        money / *self
     }
 }
 
@@ -96,7 +95,6 @@ impl<Q: Quantity + Mul<f64, Output = Q>> Mul<Q> for Price<Q> {
     type Output = Money;
 
     fn mul(self, rhs: Q) -> Self::Output {
-        // Use primary units for accurate comparison
         let ratio = rhs.to_primary() / self.quantity.to_primary();
         self.money * ratio
     }
@@ -116,7 +114,7 @@ impl<Q: Quantity + Mul<f64, Output = Q>> Mul<Price<Q>> for f64 {
     type Output = Price<Q>;
 
     fn mul(self, rhs: Price<Q>) -> Self::Output {
-        Price::new(rhs.money * self, rhs.quantity)
+        rhs * self
     }
 }
 
@@ -145,120 +143,5 @@ impl<Q: Quantity + Mul<f64, Output = Q>> Div<Price<Q>> for Money {
     fn div(self, rhs: Price<Q>) -> Self::Output {
         let ratio = self.to_amount() / rhs.money.to_amount();
         rhs.quantity * ratio
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::space::Length;
-
-    #[test]
-    fn test_price_creation() {
-        let price = Price::new(Money::usd(10.0), Length::meters(2.0));
-        assert_eq!(price.money().to_amount(), 10.0);
-        assert_eq!(price.quantity().value(), 2.0);
-    }
-
-    #[test]
-    fn test_price_per_unit_amount() {
-        let price = Price::new(Money::usd(10.0), Length::meters(2.0));
-        assert_eq!(price.per_unit_amount(), 5.0);
-    }
-
-    #[test]
-    fn test_price_per_unit_amount_uses_primary_units() {
-        let price = Price::new(Money::usd(10.0), Length::centimeters(100.0));
-        assert_eq!(price.per_unit_amount(), 10.0);
-    }
-
-    #[test]
-    fn test_price_in_currency() {
-        let price = Price::new(Money::usd(10.0), Length::meters(1.0));
-        let budget = Money::usd(25.0);
-        let qty = price.in_currency(budget);
-        assert_eq!(qty.value(), 2.5);
-    }
-
-    #[test]
-    fn test_price_times_quantity() {
-        let price = Price::new(Money::usd(10.0), Length::meters(1.0));
-        let qty = Length::meters(5.0);
-        let cost = price * qty;
-        assert_eq!(cost.to_amount(), 50.0);
-        assert_eq!(cost.currency(), crate::market::Currency::USD);
-    }
-
-    #[test]
-    fn test_price_times_scalar() {
-        let price = Price::new(Money::usd(10.0), Length::meters(1.0));
-        let scaled = price * 2.0;
-        assert_eq!(scaled.money().to_amount(), 20.0);
-        assert_eq!(scaled.quantity().value(), 1.0);
-    }
-
-    #[test]
-    fn test_price_div_scalar() {
-        let price = Price::new(Money::usd(10.0), Length::meters(1.0));
-        let scaled = price / 2.0;
-        assert_eq!(scaled.money().to_amount(), 5.0);
-        assert_eq!(scaled.quantity().value(), 1.0);
-    }
-
-    #[test]
-    fn test_money_div_quantity() {
-        let money = Money::usd(10.0);
-        let qty = Length::meters(2.0);
-        let price = money / qty;
-        assert_eq!(price.money().to_amount(), 10.0);
-        assert_eq!(price.quantity().value(), 2.0);
-    }
-
-    #[test]
-    fn test_money_div_price() {
-        let price = Price::new(Money::usd(10.0), Length::meters(1.0));
-        let budget = Money::usd(25.0);
-        let qty = budget / price;
-        assert_eq!(qty.value(), 2.5);
-    }
-
-    #[test]
-    fn test_price_display() {
-        let price = Price::new(Money::usd(10.0), Length::meters(1.0));
-        let display = format!("{}", price);
-        assert!(display.contains("10"));
-        assert!(display.contains("USD"));
-        assert!(display.contains("1"));
-        assert!(display.contains("m"));
-    }
-
-    #[test]
-    fn test_price_equality() {
-        let price1 = Price::new(Money::usd(10.0), Length::meters(1.0));
-        let price2 = Price::new(Money::usd(10.0), Length::meters(1.0));
-        let price3 = Price::new(Money::usd(20.0), Length::meters(1.0));
-        let price4 = Price::new(Money::usd(10.0), Length::centimeters(100.0));
-        let price5 = Price::new(Money::usd(20.0), Length::meters(2.0));
-        let price6 = Price::new(Money::usd(10.0), Length::kilometers(1.0));
-
-        assert_eq!(price1, price2);
-        assert_eq!(price1, price4);
-        assert_eq!(price1, price5);
-        assert_ne!(price1, price3);
-        assert_ne!(price1, price6);
-    }
-
-    #[test]
-    fn test_price_with_different_units() {
-        use crate::energy::Energy;
-
-        let price = Price::new(Money::usd(100.0), Energy::joules(1000.0));
-        let energy = Energy::kilojoules(5.0);
-        let cost = price * energy;
-
-        // 5 kJ = 5000 J
-        // Price is $100 / 1000 J = $0.1 / J
-        // 5000 J * $0.1/J = $500
-        assert_eq!(cost.to_amount(), 500.0);
     }
 }

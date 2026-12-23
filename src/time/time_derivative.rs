@@ -112,9 +112,3 @@ pub trait SecondTimeIntegral<SecondDerivative: Quantity>: Quantity {
     /// Returns the second time derivative of this quantity.
     fn per_time_squared(&self, time_squared: f64, time_unit: Time) -> SecondDerivative;
 }
-
-#[cfg(test)]
-mod tests {
-    // Tests will be added when we implement concrete quantities
-    // that use these traits (e.g., Length, Velocity, Acceleration)
-}

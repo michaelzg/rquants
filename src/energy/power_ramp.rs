@@ -1,8 +1,5 @@
 //! Power ramp quantity and units.
 
-use crate::core::Quantity;
-use crate::time::Time;
-use std::ops::Mul;
 crate::quantity! {
     /// A quantity of power ramp (rate of power change).
     ///
@@ -79,64 +76,5 @@ crate::quantity! {
                 si: false
             }
         }
-    }
-}
-// Cross-quantity operations
-use super::power::{Power, PowerUnit};
-
-// PowerRamp * Time = Power
-impl Mul<Time> for PowerRamp {
-    type Output = Power;
-
-    fn mul(self, rhs: Time) -> Self::Output {
-        let watts = self.to_watts_per_hour() * rhs.to_hours();
-        Power::new(watts, PowerUnit::Watts)
-    }
-}
-
-// Time * PowerRamp = Power
-impl Mul<PowerRamp> for Time {
-    type Output = Power;
-
-    fn mul(self, rhs: PowerRamp) -> Self::Output {
-        let watts = rhs.to_watts_per_hour() * self.to_hours();
-        Power::new(watts, PowerUnit::Watts)
-    }
-}
-
-// PowerRamp / Power = 1/Time (returns frequency-like, but we return Time for simplicity)
-// Note: This is Power / PowerRamp = Time, implemented in power.rs
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_power_ramp_creation() {
-        let pr = PowerRamp::watts_per_hour(100.0);
-        assert_eq!(pr.value(), 100.0);
-        assert_eq!(pr.unit(), PowerRampUnit::WattsPerHour);
-    }
-
-    #[test]
-    fn test_power_ramp_conversions() {
-        let pr = PowerRamp::kilowatts_per_hour(1.0);
-        assert_eq!(pr.to_watts_per_hour(), 1000.0);
-    }
-
-    #[test]
-    fn test_watts_per_minute() {
-        let pr = PowerRamp::watts_per_minute(1.0);
-        // 1 W/min = 60 W/h
-        assert!((pr.to_watts_per_hour() - 60.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_power_ramp_times_time() {
-        let pr = PowerRamp::kilowatts_per_hour(50.0);
-        let t = Time::hours(2.0);
-        let p = pr * t;
-        // 50 kW/h * 2 h = 100 kW
-        assert!((p.to_kilowatts() - 100.0).abs() < 1e-10);
     }
 }

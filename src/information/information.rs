@@ -1,9 +1,10 @@
 //! Information quantity and units.
-use crate::core::Quantity;
-use std::ops::Div;
+
+use crate::systems::binary::{EXBI, GIBI, KIBI, MEBI, PEBI, TEBI};
 
 // Conversion factors relative to Bytes
 const BITS_PER_BYTE: f64 = 8.0;
+
 crate::quantity! {
     /// A quantity of information.
     ///
@@ -94,7 +95,7 @@ crate::quantity! {
             /// Kibibytes (KiB) - 1024 bytes
             Kibibytes {
                 symbol: "KiB",
-                factor: 1024.0,
+                factor: KIBI,
                 ctor: kibibytes,
                 to: to_kibibytes,
                 si: false
@@ -102,7 +103,7 @@ crate::quantity! {
             /// Mebibytes (MiB) - 1024² bytes
             Mebibytes {
                 symbol: "MiB",
-                factor: 1024.0 * 1024.0,
+                factor: MEBI,
                 ctor: mebibytes,
                 to: to_mebibytes,
                 si: false
@@ -110,7 +111,7 @@ crate::quantity! {
             /// Gibibytes (GiB) - 1024³ bytes
             Gibibytes {
                 symbol: "GiB",
-                factor: 1024.0 * 1024.0 * 1024.0,
+                factor: GIBI,
                 ctor: gibibytes,
                 to: to_gibibytes,
                 si: false
@@ -118,7 +119,7 @@ crate::quantity! {
             /// Tebibytes (TiB) - 1024⁴ bytes
             Tebibytes {
                 symbol: "TiB",
-                factor: 1024.0 * 1024.0 * 1024.0 * 1024.0,
+                factor: TEBI,
                 ctor: tebibytes,
                 to: to_tebibytes,
                 si: false
@@ -126,7 +127,7 @@ crate::quantity! {
             /// Pebibytes (PiB) - 1024⁵ bytes
             Pebibytes {
                 symbol: "PiB",
-                factor: 1024.0 * 1024.0 * 1024.0 * 1024.0 * 1024.0,
+                factor: PEBI,
                 ctor: pebibytes,
                 to: to_pebibytes,
                 si: false
@@ -134,7 +135,7 @@ crate::quantity! {
             /// Exbibytes (EiB) - 1024⁶ bytes
             Exbibytes {
                 symbol: "EiB",
-                factor: 1024.0 * 1024.0 * 1024.0 * 1024.0 * 1024.0 * 1024.0,
+                factor: EXBI,
                 ctor: exbibytes,
                 to: to_exbibytes,
                 si: false
@@ -172,66 +173,5 @@ crate::quantity! {
                 si: false
             }
         }
-    }
-}
-// Cross-quantity operations
-use super::data_rate::{DataRate, DataRateUnit};
-use crate::time::Time;
-
-// Information / Time = DataRate
-impl Div<Time> for Information {
-    type Output = DataRate;
-
-    fn div(self, rhs: Time) -> Self::Output {
-        let bps = self.to_bytes() / rhs.to_seconds();
-        DataRate::new(bps, DataRateUnit::BytesPerSecond)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_information_creation() {
-        let info = Information::bytes(1000.0);
-        assert_eq!(info.value(), 1000.0);
-        assert_eq!(info.unit(), InformationUnit::Bytes);
-    }
-
-    #[test]
-    fn test_information_conversions() {
-        let info = Information::kilobytes(1.0);
-        assert_eq!(info.to_bytes(), 1000.0);
-
-        let info2 = Information::megabytes(1.0);
-        assert_eq!(info2.to_kilobytes(), 1000.0);
-    }
-
-    #[test]
-    fn test_bits_conversion() {
-        let info = Information::bytes(1.0);
-        assert_eq!(info.to_bits(), 8.0);
-
-        let info2 = Information::bits(8.0);
-        assert_eq!(info2.to_bytes(), 1.0);
-    }
-
-    #[test]
-    fn test_binary_prefixes() {
-        let info = Information::kibibytes(1.0);
-        assert_eq!(info.to_bytes(), 1024.0);
-
-        let info2 = Information::mebibytes(1.0);
-        assert_eq!(info2.to_kibibytes(), 1024.0);
-    }
-
-    #[test]
-    fn test_information_divided_by_time() {
-        let info = Information::megabytes(100.0);
-        let t = Time::seconds(10.0);
-        let rate = info / t;
-        // 100 MB / 10 s = 10 MB/s = 10,000,000 B/s
-        assert!((rate.to_bytes_per_second() - 10_000_000.0).abs() < 1e-6);
     }
 }

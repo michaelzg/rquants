@@ -1,6 +1,4 @@
 //! Capacitance quantity and units.
-use crate::core::Quantity;
-use std::ops::Mul;
 crate::quantity! {
     /// A quantity of capacitance.
     ///
@@ -74,58 +72,5 @@ crate::quantity! {
                 si: true
             }
         }
-    }
-}
-// Cross-quantity operations
-use super::electric_charge::{ElectricCharge, ElectricChargeUnit};
-use super::electric_potential::ElectricPotential;
-
-// Capacitance * Potential = Charge (Q = CV)
-impl Mul<ElectricPotential> for Capacitance {
-    type Output = ElectricCharge;
-
-    fn mul(self, rhs: ElectricPotential) -> Self::Output {
-        let coulombs = self.to_farads() * rhs.to_volts();
-        ElectricCharge::new(coulombs, ElectricChargeUnit::Coulombs)
-    }
-}
-
-// Potential * Capacitance = Charge
-impl Mul<Capacitance> for ElectricPotential {
-    type Output = ElectricCharge;
-
-    fn mul(self, rhs: Capacitance) -> Self::Output {
-        let coulombs = self.to_volts() * rhs.to_farads();
-        ElectricCharge::new(coulombs, ElectricChargeUnit::Coulombs)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_capacitance_creation() {
-        let c = Capacitance::farads(1.0);
-        assert_eq!(c.value(), 1.0);
-        assert_eq!(c.unit(), CapacitanceUnit::Farads);
-    }
-
-    #[test]
-    fn test_capacitance_conversions() {
-        let c = Capacitance::microfarads(1.0);
-        assert_eq!(c.to_farads(), 1e-6);
-
-        let c2 = Capacitance::nanofarads(1000.0);
-        assert!((c2.to_microfarads() - 1.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_capacitance_times_voltage() {
-        let c = Capacitance::microfarads(100.0);
-        let v = ElectricPotential::volts(10.0);
-        let q = c * v;
-        // 100 µF * 10 V = 0.001 C
-        assert!((q.to_coulombs() - 0.001).abs() < 1e-10);
     }
 }

@@ -74,21 +74,3 @@ impl QuantityParseError {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_parse_error_display() {
-        let err = QuantityParseError::new("Length", "invalid");
-        assert_eq!(err.to_string(), "Unable to parse Length: 'invalid'");
-    }
-
-    #[test]
-    fn test_quantity_error_from_parse_error() {
-        let parse_err = QuantityParseError::new("Mass", "bad input");
-        let quantity_err: QuantityError = parse_err.into();
-        assert!(matches!(quantity_err, QuantityError::ParseError(_)));
-    }
-}

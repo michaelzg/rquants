@@ -21,18 +21,27 @@ in the table are from single runs on an Apple M-series laptop.
 
 ## What this adds over the other tests
 
-The proptest suite (`tests/quantity_properties.rs`) samples 64 finite values
-in `[-1e6, 1e6]` per dimension and compares results to a relative tolerance
-of `1e-8`. That's a good check of everyday arithmetic, but it never reaches:
+The property tests in [`tests/`](tests) run every dimension, operator and
+type through random inputs:
 
-- NaN, ±infinity, ±0, subnormals, or magnitudes near `f64::MAX`;
-- exact results, since it compares approximately;
-- every unit pair, because it picks units by random index;
-- invariants of the types, such as "a `QuantityRange` always has
-  `lower < upper`" or "the inverse of an exchange rate is a valid exchange
-  rate".
+| File | Covers |
+| --- | --- |
+| `quantity_properties.rs` | conversion, arithmetic, ordering, rounding, parsing and serde, for each of the 53 dimensions |
+| `relation_properties.rs` | every operator between quantities (`Length / Time = Velocity`), against the SI values of its operands |
+| `core_properties.rs` | ranges, ratios, rates, `Dimensionless`, parsing, metric and binary prefixes |
+| `market_properties.rs` | money, currencies, exchange rates, prices |
+| `thermal_properties.rs` | temperature scales, degrees, thermal capacity |
+| `reference_values.rs` | not random: every unit's constructor, accessor, extension method and symbol, against a definition written out independently of the unit tables |
 
-The harnesses and tests below target those gaps. Each one checks a contract
+The property tests take their expected values from the unit tables, so they
+can't notice a wrong conversion factor. `reference_values.rs` is there for
+that.
+
+Random sampling still leaves gaps. It compares most results approximately,
+it can miss the one pair of inputs that breaks an invariant such as "a
+`QuantityRange` always has `lower < upper`", and it picks units at random
+instead of trying every pair. The harnesses and tests below target those
+gaps. Each one checks a contract
 that the docs already promise, or that callers rely on.
 
 ### Kani harnesses
@@ -74,7 +83,8 @@ unit pair of every dimension:
   units. Converting never reorders two probes whose results are normal, and
   never overflows when the true result is comfortably inside the `f64`
   range.
-- `temperature_conversion_is_monotone_for_every_scale_pair`: the same probes
+- `temperature_conversion_is_monotone_for_every_scale_pair`
+  (`tests/thermal_properties.rs`): the same probes
   between every pair of temperature scales.
 
 ### Exhaustive tests
@@ -235,6 +245,72 @@ checks, so results were correct, but only by accident of those checks.
 - Fix: contracting by `+inf` returns `None` up front (it always empties the
   range), and with a `-inf` lower bound every interior boundary is `-inf`.
   Results are unchanged (`range_contract_by_infinite_amounts`).
+
+### 11. Rounded and inconsistent unit factors
+
+`Power`'s BTU was 1055.06 J, but `Energy`'s was 1055.05585262 J, so
+`Power::btus_per_hour(1.0) * Time::hours(1.0)` wasn't `Energy::btus(1.0)`.
+The two differed by 4 parts in a million. Horsepower (745.7 W) and inches of
+mercury (3386.389 Pa) were rounded too.
+
+- Caught by: `tests/reference_values.rs`
+- Fix: `Power` uses `Energy`'s BTU, one horsepower is 550 ft·lbf/s
+  (745.69987… W), and one inHg is 25.4 mmHg. **Behavior change:** results in
+  these three units move by up to 4 parts in a million.
+
+### 12. `is_si()` was false for some SI units
+
+J/m³, J/mol, kJ/mol, W/m³ and J/K weren't marked as SI, though `si_unit()`
+returned four of them.
+
+- Caught by: `unit_tables_are_well_formed`
+- Fix: they're marked as SI.
+
+### 13. The prelude left out two extension traits
+
+`rquants::prelude` documents that it exports the extension traits, but
+`FrequencyConversions` and `SolidAngleConversions` were missing, so
+`50.0.hertz()` didn't compile without another import.
+
+- Caught by: `tests/reference_values.rs`, which didn't compile
+- Fix: the prelude exports both.
+
+### 14. `metric_prefix` didn't match two of the prefix constants
+
+`metric_prefix(-30)` and `metric_prefix(-24)` were an ulp away from `QUECTO`
+and `YOCTO`, because `10f64.powi` accumulates rounding.
+
+- Caught by: `prefix_tables` (`tests/core_properties.rs`)
+- Fix: exponents that have a prefix return its constant.
+
+### 15. Dividing a potential by a power or energy is inverted (open)
+
+`ElectricPotential / Power` returns an `ElectricCurrent` equal to
+`power / potential`, and `ElectricPotential / Energy` returns an
+`ElectricCharge` equal to `energy / potential`. Volts per watt isn't a
+current. The operators come from squants, which does the same. The correct
+ones, `Power / ElectricPotential` and `Energy / ElectricPotential`, don't
+exist.
+
+**Not fixed here,** because removing an operator changes the public API.
+`potential_divided_by_power_or_energy_is_inverted` pins the current behavior.
+
+### 16. `Price` ignores a currency mismatch (open)
+
+`Money / Price` and `Price::in_currency` divide the two amounts without
+comparing their currencies, so 100 JPY buys as much as 100 USD at a price in
+USD. `Money + Money` returns an error in the same situation.
+
+**Not fixed here,** because reporting the mismatch changes the return type.
+
+### 17. Comparing and dividing overflow near `f64::MAX` (open)
+
+Conversions no longer overflow on the way through the primary unit (see 4),
+but comparisons, sums and `quantity / quantity` still do. In kilometers,
+`1e308 == 1.5e308` is true, and `1e308 / 1e308` is NaN, because both sides are
+infinite in meters. It takes values within a unit factor of `f64::MAX`.
+
+**Not fixed here.** Nothing pins this behavior.
 
 ## Limits of these proofs
 

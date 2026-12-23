@@ -1,9 +1,7 @@
 //! Acceleration quantity and units.
 
-use super::velocity::{Velocity, VelocityUnit};
-use crate::core::Quantity;
+use super::velocity::Velocity;
 use crate::time::Time;
-use std::ops::{Div, Mul};
 
 // Conversion factors to m/s²
 const MM_PER_M: f64 = 0.001;
@@ -11,6 +9,7 @@ const FT_PER_M: f64 = 0.3048;
 const MILE_PER_M: f64 = 1609.344;
 const SECONDS_PER_HOUR: f64 = 3600.0;
 const STANDARD_GRAVITY: f64 = 9.80665;
+
 crate::quantity! {
     /// A quantity of acceleration (rate of change of velocity).
     ///
@@ -80,81 +79,10 @@ crate::quantity! {
         }
     }
 }
+
 impl Acceleration {
     /// Creates an Acceleration from velocity and time.
     pub fn from_velocity_and_time(velocity: Velocity, time: Time) -> Self {
-        let mpss = velocity.to_meters_per_second() / time.to_seconds();
-        Self::new(mpss, AccelerationUnit::MetersPerSecondSquared)
-    }
-}
-
-// Acceleration * Time = Velocity
-impl Mul<Time> for Acceleration {
-    type Output = Velocity;
-
-    fn mul(self, rhs: Time) -> Self::Output {
-        let mps = self.to_meters_per_second_squared() * rhs.to_seconds();
-        Velocity::new(mps, VelocityUnit::MetersPerSecond)
-    }
-}
-
-// Velocity / Time = Acceleration
-impl Div<Time> for Velocity {
-    type Output = Acceleration;
-
-    fn div(self, rhs: Time) -> Self::Output {
-        Acceleration::from_velocity_and_time(self, rhs)
-    }
-}
-
-// Velocity / Acceleration = Time
-impl Div<Acceleration> for Velocity {
-    type Output = Time;
-
-    fn div(self, rhs: Acceleration) -> Self::Output {
-        let seconds = self.to_meters_per_second() / rhs.to_meters_per_second_squared();
-        Time::seconds(seconds)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_acceleration_creation() {
-        let a = Acceleration::meters_per_second_squared(10.0);
-        assert_eq!(a.value(), 10.0);
-        assert_eq!(a.unit(), AccelerationUnit::MetersPerSecondSquared);
-    }
-
-    #[test]
-    fn test_earth_gravity() {
-        let a = Acceleration::earth_gravities(1.0);
-        assert!((a.to_meters_per_second_squared() - 9.80665).abs() < 0.0001);
-    }
-
-    #[test]
-    fn test_acceleration_times_time() {
-        let a = Acceleration::meters_per_second_squared(10.0);
-        let t = Time::seconds(5.0);
-        let v = a * t;
-        assert_eq!(v.to_meters_per_second(), 50.0);
-    }
-
-    #[test]
-    fn test_velocity_divided_by_time() {
-        let v = Velocity::meters_per_second(100.0);
-        let t = Time::seconds(10.0);
-        let a = v / t;
-        assert_eq!(a.to_meters_per_second_squared(), 10.0);
-    }
-
-    #[test]
-    fn test_velocity_divided_by_acceleration() {
-        let v = Velocity::meters_per_second(100.0);
-        let a = Acceleration::meters_per_second_squared(10.0);
-        let t = v / a;
-        assert_eq!(t.to_seconds(), 10.0);
+        velocity / time
     }
 }

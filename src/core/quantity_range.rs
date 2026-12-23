@@ -3,7 +3,8 @@
 //! Represents ranges of quantities with operations for containment checking,
 //! iteration, and range manipulation.
 
-use crate::core::{Quantity, UnitOfMeasure};
+use crate::core::Quantity;
+use crate::core::quantity::from_primary;
 use std::cmp::Ordering;
 use std::fmt;
 
@@ -86,9 +87,8 @@ impl<Q: Quantity> QuantityRange<Q> {
 
     /// Returns the size of the range (upper - lower) as a quantity.
     pub fn size(&self) -> Q {
-        let diff = self.upper.to_primary() - self.lower.to_primary();
-        Q::new(
-            self.lower.unit().convert_from_primary(diff),
+        from_primary(
+            self.upper.to_primary() - self.lower.to_primary(),
             self.lower.unit(),
         )
     }
@@ -113,20 +113,14 @@ impl<Q: Quantity> QuantityRange<Q> {
     ///
     /// Uses exclusive upper bound semantics.
     pub fn contains_range(&self, that: &QuantityRange<Q>) -> bool {
-        that.lower.to_primary() >= self.lower.to_primary()
-            && that.lower.to_primary() < self.upper.to_primary()
-            && that.upper.to_primary() > self.lower.to_primary()
-            && that.upper.to_primary() <= self.upper.to_primary()
+        self.overlaps(that) && self.includes_range(that)
     }
 
     /// Returns true if `that` range is completely included in `this` range.
     ///
     /// Uses inclusive semantics.
     pub fn includes_range(&self, that: &QuantityRange<Q>) -> bool {
-        that.lower.to_primary() >= self.lower.to_primary()
-            && that.lower.to_primary() <= self.upper.to_primary()
-            && that.upper.to_primary() >= self.lower.to_primary()
-            && that.upper.to_primary() <= self.upper.to_primary()
+        self.includes(&that.lower) && self.includes(&that.upper)
     }
 
     /// Returns true if `that` range overlaps with `this` range.
@@ -135,20 +129,19 @@ impl<Q: Quantity> QuantityRange<Q> {
             && that.upper.to_primary() > self.lower.to_primary()
     }
 
+    /// Moves each bound by an amount in the primary unit, keeping its unit.
+    /// The result can be empty or inverted.
+    fn move_bounds(&self, lower_by: f64, upper_by: f64) -> Self {
+        Self {
+            lower: from_primary(self.lower.to_primary() + lower_by, self.lower.unit()),
+            upper: from_primary(self.upper.to_primary() + upper_by, self.upper.unit()),
+        }
+    }
+
     /// Increments both bounds by the given quantity.
     pub fn shift(&self, amount: Q) -> Self {
-        let new_lower = self.lower.to_primary() + amount.to_primary();
-        let new_upper = self.upper.to_primary() + amount.to_primary();
-        Self {
-            lower: Q::new(
-                self.lower.unit().convert_from_primary(new_lower),
-                self.lower.unit(),
-            ),
-            upper: Q::new(
-                self.upper.unit().convert_from_primary(new_upper),
-                self.upper.unit(),
-            ),
-        }
+        let amount = amount.to_primary();
+        self.move_bounds(amount, amount)
     }
 
     /// Increments both bounds by the range size.
@@ -158,55 +151,29 @@ impl<Q: Quantity> QuantityRange<Q> {
 
     /// Decrements both bounds by the range size.
     pub fn decrement(&self) -> Self {
-        let size = self.size();
-        let neg_size = Q::new(-size.value(), size.unit());
-        self.shift(neg_size)
+        self.shift(self.size().negate())
     }
 
     /// Expands the range by the given amount on both sides.
     pub fn expand(&self, amount: Q) -> Self {
-        let amount_primary = amount.to_primary();
-        let new_lower = self.lower.to_primary() - amount_primary;
-        let new_upper = self.upper.to_primary() + amount_primary;
-        Self {
-            lower: Q::new(
-                self.lower.unit().convert_from_primary(new_lower),
-                self.lower.unit(),
-            ),
-            upper: Q::new(
-                self.upper.unit().convert_from_primary(new_upper),
-                self.upper.unit(),
-            ),
-        }
+        let amount = amount.to_primary();
+        self.move_bounds(-amount, amount)
     }
 
     /// Contracts the range by the given amount on both sides.
     ///
     /// Returns None if the contraction would make lower >= upper.
     pub fn contract(&self, amount: Q) -> Option<Self> {
-        let amount_primary = amount.to_primary();
-        if amount_primary == f64::INFINITY {
+        let amount = amount.to_primary();
+        if amount == f64::INFINITY {
             // Always empties the range. Returning here also avoids computing
             // `inf - inf`, which is NaN, for an infinite bound.
             return None;
         }
-        let new_lower = self.lower.to_primary() + amount_primary;
-        let new_upper = self.upper.to_primary() - amount_primary;
-        let lower = Q::new(
-            self.lower.unit().convert_from_primary(new_lower),
-            self.lower.unit(),
-        );
-        let upper = Q::new(
-            self.upper.unit().convert_from_primary(new_upper),
-            self.upper.unit(),
-        );
+        let contracted = self.move_bounds(amount, -amount);
         // Check the bounds as stored, after the unit conversion, so that
         // rounding can't produce an empty range. NaN fails this check too.
-        if lower.to_primary() < upper.to_primary() {
-            Some(Self { lower, upper })
-        } else {
-            None
-        }
+        (contracted.lower.to_primary() < contracted.upper.to_primary()).then_some(contracted)
     }
 
     /// Divides the range into n equal parts.
@@ -241,7 +208,7 @@ impl<Q: Quantity> QuantityRange<Q> {
                     } else {
                         lower + step_size * i as f64
                     };
-                    let candidate = Q::new(unit.convert_from_primary(boundary), unit);
+                    let candidate: Q = from_primary(boundary, unit);
                     let candidate_primary = candidate.to_primary();
                     match candidate_primary.partial_cmp(&start.to_primary()) {
                         None | Some(Ordering::Less) => start,
@@ -265,7 +232,7 @@ impl<Q: Quantity> QuantityRange<Q> {
     }
 }
 
-impl<Q: Quantity + fmt::Display> fmt::Display for QuantityRange<Q> {
+impl<Q: Quantity> fmt::Display for QuantityRange<Q> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "[{}, {})", self.lower, self.upper)
     }
@@ -275,102 +242,5 @@ impl<Q: Quantity> PartialEq for QuantityRange<Q> {
     fn eq(&self, other: &Self) -> bool {
         self.lower.to_primary() == other.lower.to_primary()
             && self.upper.to_primary() == other.upper.to_primary()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::space::length::Length;
-
-    #[test]
-    fn test_range_creation() {
-        let range = QuantityRange::new(Length::meters(0.0), Length::meters(100.0)).unwrap();
-        assert_eq!(range.lower().to_meters(), 0.0);
-        assert_eq!(range.upper().to_meters(), 100.0);
-    }
-
-    #[test]
-    fn test_range_invalid() {
-        let result = QuantityRange::new(Length::meters(100.0), Length::meters(0.0));
-        assert!(result.is_err());
-
-        let result2 = QuantityRange::new(Length::meters(50.0), Length::meters(50.0));
-        assert!(result2.is_err());
-    }
-
-    #[test]
-    fn test_range_size() {
-        let range = QuantityRange::new(Length::meters(10.0), Length::meters(50.0)).unwrap();
-        assert_eq!(range.size().to_meters(), 40.0);
-    }
-
-    #[test]
-    fn test_range_contains() {
-        let range = QuantityRange::new(Length::meters(0.0), Length::meters(100.0)).unwrap();
-        assert!(range.contains(&Length::meters(50.0)));
-        assert!(range.contains(&Length::meters(0.0)));
-        assert!(!range.contains(&Length::meters(100.0))); // exclusive upper
-        assert!(!range.contains(&Length::meters(-10.0)));
-    }
-
-    #[test]
-    fn test_range_includes() {
-        let range = QuantityRange::new(Length::meters(0.0), Length::meters(100.0)).unwrap();
-        assert!(range.includes(&Length::meters(100.0))); // inclusive upper
-    }
-
-    #[test]
-    fn test_range_shift() {
-        let range = QuantityRange::new(Length::meters(0.0), Length::meters(100.0)).unwrap();
-        let shifted = range.shift(Length::meters(50.0));
-        assert_eq!(shifted.lower().to_meters(), 50.0);
-        assert_eq!(shifted.upper().to_meters(), 150.0);
-    }
-
-    #[test]
-    fn test_range_increment() {
-        let range = QuantityRange::new(Length::meters(0.0), Length::meters(10.0)).unwrap();
-        let next = range.increment();
-        assert_eq!(next.lower().to_meters(), 10.0);
-        assert_eq!(next.upper().to_meters(), 20.0);
-    }
-
-    #[test]
-    fn test_range_divide() {
-        let range = QuantityRange::new(Length::meters(0.0), Length::meters(100.0)).unwrap();
-        let parts = range.divide(4);
-        assert_eq!(parts.len(), 4);
-        assert_eq!(parts[0].lower().to_meters(), 0.0);
-        assert_eq!(parts[0].upper().to_meters(), 25.0);
-        assert_eq!(parts[3].lower().to_meters(), 75.0);
-        assert_eq!(parts[3].upper().to_meters(), 100.0);
-    }
-
-    #[test]
-    fn test_range_overlaps() {
-        let r1 = QuantityRange::new(Length::meters(0.0), Length::meters(50.0)).unwrap();
-        let r2 = QuantityRange::new(Length::meters(25.0), Length::meters(75.0)).unwrap();
-        let r3 = QuantityRange::new(Length::meters(50.0), Length::meters(100.0)).unwrap();
-
-        assert!(r1.overlaps(&r2));
-        assert!(!r1.overlaps(&r3)); // touching but not overlapping
-    }
-
-    #[test]
-    fn test_range_expand_contract() {
-        let range = QuantityRange::new(Length::meters(20.0), Length::meters(80.0)).unwrap();
-
-        let expanded = range.expand(Length::meters(10.0));
-        assert_eq!(expanded.lower().to_meters(), 10.0);
-        assert_eq!(expanded.upper().to_meters(), 90.0);
-
-        let contracted = range.contract(Length::meters(10.0)).unwrap();
-        assert_eq!(contracted.lower().to_meters(), 30.0);
-        assert_eq!(contracted.upper().to_meters(), 70.0);
-
-        // Too much contraction
-        let over_contracted = range.contract(Length::meters(40.0));
-        assert!(over_contracted.is_none());
     }
 }

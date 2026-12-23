@@ -1,6 +1,6 @@
 //! Thermal capacity (entropy) quantity and units.
-use crate::core::Quantity;
 use std::ops::Mul;
+
 crate::quantity! {
     /// A quantity of thermal capacity (also represents entropy).
     ///
@@ -36,48 +36,20 @@ crate::quantity! {
                 factor: 1.0,
                 ctor: joules_per_kelvin,
                 to: to_joules_per_kelvin,
-                si: false
+                si: true
             }
         }
     }
 }
-// Cross-quantity: ThermalCapacity * Temperature = Energy
+
+// ThermalCapacity * Temperature = Energy
 use super::temperature::Temperature;
-use crate::energy::{Energy, EnergyUnit};
+use crate::energy::Energy;
 
 impl Mul<Temperature> for ThermalCapacity {
     type Output = Energy;
 
     fn mul(self, rhs: Temperature) -> Self::Output {
-        let joules = self.to_joules_per_kelvin() * rhs.to_kelvin_scale();
-        Energy::new(joules, EnergyUnit::Joules)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_thermal_capacity_creation() {
-        let tc = ThermalCapacity::joules_per_kelvin(100.0);
-        assert_eq!(tc.value(), 100.0);
-        assert_eq!(tc.unit(), ThermalCapacityUnit::JoulesPerKelvin);
-    }
-
-    #[test]
-    fn test_thermal_capacity_times_temperature() {
-        let tc = ThermalCapacity::joules_per_kelvin(100.0);
-        let t = Temperature::kelvin(300.0);
-        let e = tc * t;
-        assert!((e.to_joules() - 30000.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_temperature_times_thermal_capacity() {
-        let t = Temperature::kelvin(300.0);
-        let tc = ThermalCapacity::joules_per_kelvin(100.0);
-        let e = t * tc;
-        assert!((e.to_joules() - 30000.0).abs() < 1e-10);
+        Energy::joules(self.to_joules_per_kelvin() * rhs.to_kelvin_scale())
     }
 }

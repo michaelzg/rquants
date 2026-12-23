@@ -34,30 +34,3 @@ crate::quantity! {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_particle_flux_creation() {
-        let pf = ParticleFlux::becquerels_per_square_meter_second(1000.0);
-        assert_eq!(pf.value(), 1000.0);
-        assert_eq!(pf.unit(), ParticleFluxUnit::BecquerelsPerSquareMeterSecond);
-    }
-
-    #[test]
-    fn test_particle_flux_conversions() {
-        let pf = ParticleFlux::becquerels_per_square_meter_second(1000.0);
-        assert_eq!(pf.to_becquerels_per_square_meter_second(), 1000.0);
-    }
-
-    #[test]
-    fn test_particle_flux_arithmetic() {
-        let pf1 = ParticleFlux::becquerels_per_square_meter_second(1000.0);
-        let pf2 = ParticleFlux::becquerels_per_square_meter_second(500.0);
-        let sum = pf1 + pf2;
-        assert_eq!(sum.to_becquerels_per_square_meter_second(), 1500.0);
-    }
-}

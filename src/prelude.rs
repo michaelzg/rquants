@@ -7,8 +7,8 @@
 // Core traits
 pub use crate::core::Dimension;
 pub use crate::core::Quantity;
-pub use crate::core::quantity::ApproxEq;
 pub use crate::core::UnitOfMeasure;
+pub use crate::core::quantity::ApproxEq;
 
 // Dimensionless
 pub use crate::core::dimensionless::DimensionlessConversions;
@@ -22,6 +22,7 @@ pub use crate::systems::binary::*;
 pub use crate::systems::metric::*;
 
 // Time quantities
+pub use crate::time::frequency::FrequencyConversions;
 pub use crate::time::time::TimeConversions;
 pub use crate::time::{Frequency, FrequencyUnit, Time, TimeUnit};
 
@@ -29,6 +30,7 @@ pub use crate::time::{Frequency, FrequencyUnit, Time, TimeUnit};
 pub use crate::space::angle::AngleConversions;
 pub use crate::space::area::AreaConversions;
 pub use crate::space::length::LengthConversions;
+pub use crate::space::solid_angle::SolidAngleConversions;
 pub use crate::space::volume::VolumeConversions;
 pub use crate::space::{
     Angle, AngleUnit, Area, AreaUnit, Length, LengthUnit, SolidAngle, SolidAngleUnit, Volume,

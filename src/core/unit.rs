@@ -173,31 +173,6 @@ mod tests {
     }
 
     #[test]
-    fn test_convert_to_primary() {
-        assert_eq!(TestUnit::Primary.convert_to_primary(10.0), 10.0);
-        assert_eq!(TestUnit::Double.convert_to_primary(10.0), 20.0);
-        assert_eq!(TestUnit::Half.convert_to_primary(10.0), 5.0);
-    }
-
-    #[test]
-    fn test_convert_from_primary() {
-        assert_eq!(TestUnit::Primary.convert_from_primary(10.0), 10.0);
-        assert_eq!(TestUnit::Double.convert_from_primary(10.0), 5.0);
-        assert_eq!(TestUnit::Half.convert_from_primary(10.0), 20.0);
-    }
-
-    #[test]
-    fn test_convert_to() {
-        // Convert 10 double units to half units
-        // 10 double = 20 primary = 40 half
-        assert_eq!(TestUnit::Double.convert_to(10.0, &TestUnit::Half), 40.0);
-
-        // Convert 10 half units to double units
-        // 10 half = 5 primary = 2.5 double
-        assert_eq!(TestUnit::Half.convert_to(10.0, &TestUnit::Double), 2.5);
-    }
-
-    #[test]
     fn test_scale_constants_are_exact_powers_of_two() {
         assert_eq!(CONVERSION_SCALE_UP, 2f64.powi(600));
         assert_eq!(CONVERSION_SCALE_DOWN, 2f64.powi(-600));

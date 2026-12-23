@@ -1,6 +1,4 @@
 //! Conductivity quantity and units.
-use crate::core::Quantity;
-use std::ops::Mul;
 crate::quantity! {
     /// A quantity of conductivity.
     ///
@@ -43,48 +41,5 @@ crate::quantity! {
                 si: true
             }
         }
-    }
-}
-// Cross-quantity operations
-use super::electrical_conductance::{ElectricalConductance, ElectricalConductanceUnit};
-use crate::space::Length;
-
-// Conductivity * Length = Conductance
-impl Mul<Length> for Conductivity {
-    type Output = ElectricalConductance;
-
-    fn mul(self, rhs: Length) -> Self::Output {
-        let siemens = self.to_siemens_per_meter() * rhs.to_meters();
-        ElectricalConductance::new(siemens, ElectricalConductanceUnit::Siemens)
-    }
-}
-
-// Length * Conductivity = Conductance
-impl Mul<Conductivity> for Length {
-    type Output = ElectricalConductance;
-
-    fn mul(self, rhs: Conductivity) -> Self::Output {
-        let siemens = self.to_meters() * rhs.to_siemens_per_meter();
-        ElectricalConductance::new(siemens, ElectricalConductanceUnit::Siemens)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_conductivity_creation() {
-        let sigma = Conductivity::siemens_per_meter(5.96e7);
-        assert_eq!(sigma.value(), 5.96e7);
-        assert_eq!(sigma.unit(), ConductivityUnit::SiemensPerMeter);
-    }
-
-    #[test]
-    fn test_conductivity_times_length() {
-        let sigma = Conductivity::siemens_per_meter(5.96e7);
-        let length = Length::meters(10.0);
-        let g = sigma * length;
-        assert!((g.to_siemens() - 5.96e8).abs() < 1e2);
     }
 }

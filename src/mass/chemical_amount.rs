@@ -3,6 +3,7 @@
 // Conversion factors to moles (primary unit)
 // 1 lb-mol = 453.59237 mol (same as pounds to grams ratio)
 const POUND_MOLE_FACTOR: f64 = 453.59237;
+
 crate::quantity! {
     /// A quantity of chemical amount (amount of substance).
     ///
@@ -47,34 +48,5 @@ crate::quantity! {
                 si: false
             }
         }
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_chemical_amount_creation() {
-        let n = ChemicalAmount::moles(1.0);
-        assert_eq!(n.value(), 1.0);
-        assert_eq!(n.unit(), ChemicalAmountUnit::Moles);
-    }
-
-    #[test]
-    fn test_chemical_amount_conversions() {
-        let n = ChemicalAmount::pound_moles(1.0);
-        assert!((n.to_moles() - 453.59237).abs() < 0.001);
-
-        let n2 = ChemicalAmount::moles(453.59237);
-        assert!((n2.to_pound_moles() - 1.0).abs() < 0.001);
-    }
-
-    #[test]
-    fn test_chemical_amount_arithmetic() {
-        let n1 = ChemicalAmount::moles(2.0);
-        let n2 = ChemicalAmount::moles(3.0);
-        let sum = n1 + n2;
-        assert_eq!(sum.to_moles(), 5.0);
     }
 }

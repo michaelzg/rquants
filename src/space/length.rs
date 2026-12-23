@@ -1,8 +1,7 @@
 //! Length quantity and units.
 
-use super::area::{Area, AreaUnit};
-use super::volume::{Volume, VolumeUnit};
-use crate::core::Quantity;
+use super::area::Area;
+use super::volume::Volume;
 use crate::systems::metric::{CENTI, DECI, HECTO, KILO, MICRO, MILLI, NANO, PICO};
 use std::ops::Mul;
 
@@ -14,6 +13,7 @@ const NAUTICAL_MILES_TO_METERS: f64 = 1852.0;
 const AU_TO_METERS: f64 = 1.495978707e11;
 const LIGHT_YEAR_TO_METERS: f64 = 9.4607304725808e15;
 const PARSEC_TO_METERS: f64 = 3.08567758149137e16;
+
 crate::quantity! {
     /// A quantity of length.
     ///
@@ -178,6 +178,7 @@ crate::quantity! {
         }
     }
 }
+
 impl Length {
     /// Returns the squared length (this * this).
     pub fn squared(self) -> Area {
@@ -189,100 +190,12 @@ impl Length {
         self.squared() * self
     }
 }
+
 // Length * Length = Area
 impl Mul<Length> for Length {
     type Output = Area;
 
     fn mul(self, rhs: Length) -> Self::Output {
-        let area_meters_sq = self.to_meters() * rhs.to_meters();
-        Area::new(area_meters_sq, AreaUnit::SquareMeters)
-    }
-}
-
-// Length * Area = Volume
-impl Mul<Area> for Length {
-    type Output = Volume;
-
-    fn mul(self, rhs: Area) -> Self::Output {
-        let volume_meters_cu = self.to_meters() * rhs.to_square_meters();
-        Volume::new(volume_meters_cu, VolumeUnit::CubicMeters)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_length_creation() {
-        let l = Length::meters(100.0);
-        assert_eq!(l.value(), 100.0);
-        assert_eq!(l.unit(), LengthUnit::Meters);
-    }
-
-    #[test]
-    fn test_length_conversions() {
-        let l = Length::meters(1000.0);
-        assert_eq!(l.to_kilometers(), 1.0);
-        assert_eq!(l.to_centimeters(), 100_000.0);
-    }
-
-    #[test]
-    fn test_imperial_conversions() {
-        let l = Length::feet(1.0);
-        assert!((l.to_inches() - 12.0).abs() < 1e-10);
-
-        let l2 = Length::miles(1.0);
-        assert!((l2.to_feet() - 5280.0).abs() < 0.1);
-    }
-
-    #[test]
-    fn test_length_arithmetic() {
-        let l1 = Length::meters(50.0);
-        let l2 = Length::meters(50.0);
-        let sum = l1 + l2;
-        assert_eq!(sum.to_meters(), 100.0);
-    }
-
-    #[test]
-    fn test_length_multiplication_to_area() {
-        let width = Length::meters(10.0);
-        let height = Length::meters(5.0);
-        let area = width * height;
-        assert_eq!(area.to_square_meters(), 50.0);
-    }
-
-    #[test]
-    fn test_length_squared() {
-        let l = Length::meters(5.0);
-        let area = l.squared();
-        assert_eq!(area.to_square_meters(), 25.0);
-    }
-
-    #[test]
-    fn test_length_cubed() {
-        let l = Length::meters(2.0);
-        let volume = l.cubed();
-        assert_eq!(volume.to_cubic_meters(), 8.0);
-    }
-
-    #[test]
-    fn test_length_comparison() {
-        let l1 = Length::kilometers(1.0);
-        let l2 = Length::meters(1000.0);
-        assert_eq!(l1, l2);
-    }
-
-    #[test]
-    fn test_length_dsl() {
-        let l = 100.0.meters();
-        assert_eq!(l.to_meters(), 100.0);
-    }
-
-    #[test]
-    fn test_astronomical_units() {
-        let au = Length::astronomical_units(1.0);
-        // 1 AU is approximately 149.6 million km
-        assert!((au.to_kilometers() / 1e8 - 1.496).abs() < 0.001);
+        Area::square_meters(self.to_meters() * rhs.to_meters())
     }
 }

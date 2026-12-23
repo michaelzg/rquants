@@ -1,11 +1,6 @@
 //! Energy quantity and units.
 
-use crate::core::Quantity;
-use crate::mass::{ChemicalAmount, ChemicalAmountUnit, Mass, MassUnit};
-use crate::motion::{Force, ForceUnit};
-use crate::space::{Length, LengthUnit, Volume, VolumeUnit};
-use crate::time::{Time, TimeUnit};
-use std::ops::Div;
+use crate::mass::Mass;
 
 // Conversion factors relative to WattHours (primary unit)
 const SECONDS_PER_HOUR: f64 = 3600.0;
@@ -14,8 +9,8 @@ const SECONDS_PER_HOUR: f64 = 3600.0;
 // Joule conversion factor to Wh = 1/3600
 const JOULE_TO_WH: f64 = 1.0 / SECONDS_PER_HOUR;
 
-// BTU conversion (1 BTU ≈ 0.293071 Wh)
-const BTU_TO_WH: f64 = 0.2930710701722222;
+// International Table BTU (1 BTU = 1055.05585262 J ≈ 0.293071 Wh)
+pub(super) const BTU_TO_WH: f64 = 0.2930710701722222;
 
 // Electron-volt (1 eV = 1.602176634e-19 J exactly)
 const EV_TO_J: f64 = 1.602176634e-19;
@@ -24,6 +19,7 @@ const EV_TO_WH: f64 = EV_TO_J * JOULE_TO_WH;
 // Calorie (1 cal = 4.184 J)
 const CAL_TO_J: f64 = 4.184;
 const CAL_TO_WH: f64 = CAL_TO_J * JOULE_TO_WH;
+
 crate::quantity! {
     /// A quantity of energy.
     ///
@@ -272,6 +268,7 @@ crate::quantity! {
         }
     }
 }
+
 impl Energy {
     /// Calculates kinetic energy from mass and velocity.
     /// KE = 0.5 * m * v²
@@ -279,164 +276,5 @@ impl Energy {
         let v = velocity.to_meters_per_second();
         let m = mass.to_kilograms();
         Energy::joules(0.5 * m * v * v)
-    }
-}
-// Forward declarations for cross-quantity operations
-// These will be implemented after Power is defined
-use super::energy_density::{EnergyDensity, EnergyDensityUnit};
-use super::molar_energy::{MolarEnergy, MolarEnergyUnit};
-use super::power::{Power, PowerUnit};
-use super::specific_energy::{SpecificEnergy, SpecificEnergyUnit};
-
-// Energy / Time = Power
-impl Div<Time> for Energy {
-    type Output = Power;
-
-    fn div(self, rhs: Time) -> Self::Output {
-        let watts = self.to_joules() / rhs.to_seconds();
-        Power::new(watts, PowerUnit::Watts)
-    }
-}
-
-// Energy / Power = Time
-impl Div<Power> for Energy {
-    type Output = Time;
-
-    fn div(self, rhs: Power) -> Self::Output {
-        let seconds = self.to_joules() / rhs.to_watts();
-        Time::new(seconds, TimeUnit::Seconds)
-    }
-}
-
-// Energy / Mass = SpecificEnergy
-impl Div<Mass> for Energy {
-    type Output = SpecificEnergy;
-
-    fn div(self, rhs: Mass) -> Self::Output {
-        let grays = self.to_joules() / rhs.to_kilograms();
-        SpecificEnergy::new(grays, SpecificEnergyUnit::Grays)
-    }
-}
-
-// Energy / SpecificEnergy = Mass
-impl Div<SpecificEnergy> for Energy {
-    type Output = Mass;
-
-    fn div(self, rhs: SpecificEnergy) -> Self::Output {
-        let kg = self.to_joules() / rhs.to_grays();
-        Mass::new(kg, MassUnit::Kilograms)
-    }
-}
-
-// Energy / Volume = EnergyDensity
-impl Div<Volume> for Energy {
-    type Output = EnergyDensity;
-
-    fn div(self, rhs: Volume) -> Self::Output {
-        let jpcm = self.to_joules() / rhs.to_cubic_meters();
-        EnergyDensity::new(jpcm, EnergyDensityUnit::JoulesPerCubicMeter)
-    }
-}
-
-// Energy / EnergyDensity = Volume
-impl Div<EnergyDensity> for Energy {
-    type Output = Volume;
-
-    fn div(self, rhs: EnergyDensity) -> Self::Output {
-        let m3 = self.to_joules() / rhs.to_joules_per_cubic_meter();
-        Volume::new(m3, VolumeUnit::CubicMeters)
-    }
-}
-
-// Energy / ChemicalAmount = MolarEnergy
-impl Div<ChemicalAmount> for Energy {
-    type Output = MolarEnergy;
-
-    fn div(self, rhs: ChemicalAmount) -> Self::Output {
-        let jpm = self.to_joules() / rhs.to_moles();
-        MolarEnergy::new(jpm, MolarEnergyUnit::JoulesPerMole)
-    }
-}
-
-// Energy / MolarEnergy = ChemicalAmount
-impl Div<MolarEnergy> for Energy {
-    type Output = ChemicalAmount;
-
-    fn div(self, rhs: MolarEnergy) -> Self::Output {
-        let mol = self.to_joules() / rhs.to_joules_per_mole();
-        ChemicalAmount::new(mol, ChemicalAmountUnit::Moles)
-    }
-}
-
-// Energy / Force = Length (Work = Force × Distance)
-impl Div<Force> for Energy {
-    type Output = Length;
-
-    fn div(self, rhs: Force) -> Self::Output {
-        let meters = self.to_joules() / rhs.to_newtons();
-        Length::new(meters, LengthUnit::Meters)
-    }
-}
-
-// Energy / Length = Force
-impl Div<Length> for Energy {
-    type Output = Force;
-
-    fn div(self, rhs: Length) -> Self::Output {
-        let newtons = self.to_joules() / rhs.to_meters();
-        Force::new(newtons, ForceUnit::Newtons)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_energy_creation() {
-        let e = Energy::joules(1000.0);
-        assert_eq!(e.value(), 1000.0);
-        assert_eq!(e.unit(), EnergyUnit::Joules);
-    }
-
-    #[test]
-    fn test_joule_to_watt_hour() {
-        let e = Energy::joules(3600.0);
-        assert!((e.to_watt_hours() - 1.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_kwh_to_joules() {
-        let e = Energy::kilowatt_hours(1.0);
-        assert!((e.to_joules() - 3_600_000.0).abs() < 1.0);
-    }
-
-    #[test]
-    fn test_btu_conversion() {
-        let e = Energy::btus(1.0);
-        // 1 BTU ≈ 1055.06 J
-        assert!((e.to_joules() - 1055.06).abs() < 1.0);
-    }
-
-    #[test]
-    fn test_calorie_conversion() {
-        let e = Energy::calories(1.0);
-        // 1 cal = 4.184 J
-        assert!((e.to_joules() - 4.184).abs() < 0.001);
-    }
-
-    #[test]
-    fn test_kilocalorie_conversion() {
-        let e = Energy::kilocalories(1.0);
-        // 1 kcal = 4184 J
-        assert!((e.to_joules() - 4184.0).abs() < 1.0);
-    }
-
-    #[test]
-    fn test_energy_arithmetic() {
-        let e1 = Energy::joules(100.0);
-        let e2 = Energy::joules(50.0);
-        assert_eq!((e1 + e2).to_joules(), 150.0);
-        assert_eq!((e1 - e2).to_joules(), 50.0);
     }
 }

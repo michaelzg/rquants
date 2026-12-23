@@ -1,13 +1,12 @@
 //! Momentum quantity and units.
 
-use super::velocity::{Velocity, VelocityUnit};
-use crate::core::Quantity;
-use crate::mass::{Mass, MassUnit};
-use std::ops::{Div, Mul};
+use super::velocity::Velocity;
+use crate::mass::Mass;
 
 // Conversion factors to kg·m/s
 const LB_TO_KG: f64 = 0.45359237;
 const FT_TO_M: f64 = 0.3048;
+
 crate::quantity! {
     /// A quantity of momentum (mass in motion).
     ///
@@ -62,94 +61,10 @@ crate::quantity! {
         }
     }
 }
+
 impl Momentum {
     /// Creates a Momentum from mass and velocity (p = mv).
     pub fn from_mass_and_velocity(mass: Mass, velocity: Velocity) -> Self {
-        let kgmps = mass.to_kilograms() * velocity.to_meters_per_second();
-        Self::new(kgmps, MomentumUnit::KilogramMetersPerSecond)
-    }
-}
-
-// Momentum / Mass = Velocity
-impl Div<Mass> for Momentum {
-    type Output = Velocity;
-
-    fn div(self, rhs: Mass) -> Self::Output {
-        let mps = self.to_kilogram_meters_per_second() / rhs.to_kilograms();
-        Velocity::new(mps, VelocityUnit::MetersPerSecond)
-    }
-}
-
-// Momentum / Velocity = Mass
-impl Div<Velocity> for Momentum {
-    type Output = Mass;
-
-    fn div(self, rhs: Velocity) -> Self::Output {
-        let kg = self.to_kilogram_meters_per_second() / rhs.to_meters_per_second();
-        Mass::new(kg, MassUnit::Kilograms)
-    }
-}
-
-// Mass * Velocity = Momentum
-impl Mul<Velocity> for Mass {
-    type Output = Momentum;
-
-    fn mul(self, rhs: Velocity) -> Self::Output {
-        Momentum::from_mass_and_velocity(self, rhs)
-    }
-}
-
-// Velocity * Mass = Momentum
-impl Mul<Mass> for Velocity {
-    type Output = Momentum;
-
-    fn mul(self, rhs: Mass) -> Self::Output {
-        Momentum::from_mass_and_velocity(rhs, self)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_momentum_creation() {
-        let p = Momentum::kilogram_meters_per_second(10.0);
-        assert_eq!(p.value(), 10.0);
-        assert_eq!(p.unit(), MomentumUnit::KilogramMetersPerSecond);
-    }
-
-    #[test]
-    fn test_newton_seconds_equivalent() {
-        let p1 = Momentum::kilogram_meters_per_second(10.0);
-        let p2 = Momentum::newton_seconds(10.0);
-        assert_eq!(
-            p1.to_kilogram_meters_per_second(),
-            p2.to_kilogram_meters_per_second()
-        );
-    }
-
-    #[test]
-    fn test_mass_times_velocity() {
-        let m = Mass::kilograms(5.0);
-        let v = Velocity::meters_per_second(10.0);
-        let p = m * v;
-        assert_eq!(p.to_kilogram_meters_per_second(), 50.0);
-    }
-
-    #[test]
-    fn test_momentum_divided_by_mass() {
-        let p = Momentum::kilogram_meters_per_second(100.0);
-        let m = Mass::kilograms(10.0);
-        let v = p / m;
-        assert_eq!(v.to_meters_per_second(), 10.0);
-    }
-
-    #[test]
-    fn test_momentum_divided_by_velocity() {
-        let p = Momentum::kilogram_meters_per_second(100.0);
-        let v = Velocity::meters_per_second(10.0);
-        let m = p / v;
-        assert_eq!(m.to_kilograms(), 10.0);
+        mass * velocity
     }
 }

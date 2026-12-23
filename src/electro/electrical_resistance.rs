@@ -1,6 +1,4 @@
 //! Electrical resistance quantity and units.
-use crate::core::Quantity;
-use std::ops::Mul;
 crate::quantity! {
     /// A quantity of electrical resistance.
     ///
@@ -66,58 +64,5 @@ crate::quantity! {
                 si: true
             }
         }
-    }
-}
-// Cross-quantity operations
-use crate::space::Length;
-
-// Resistance * Length = Resistivity
-use super::resistivity::{Resistivity, ResistivityUnit};
-
-impl Mul<Length> for ElectricalResistance {
-    type Output = Resistivity;
-
-    fn mul(self, rhs: Length) -> Self::Output {
-        let ohm_meters = self.to_ohms() * rhs.to_meters();
-        Resistivity::new(ohm_meters, ResistivityUnit::OhmMeters)
-    }
-}
-
-// Length * Resistance = Resistivity
-impl Mul<ElectricalResistance> for Length {
-    type Output = Resistivity;
-
-    fn mul(self, rhs: ElectricalResistance) -> Self::Output {
-        let ohm_meters = self.to_meters() * rhs.to_ohms();
-        Resistivity::new(ohm_meters, ResistivityUnit::OhmMeters)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_resistance_creation() {
-        let r = ElectricalResistance::ohms(100.0);
-        assert_eq!(r.value(), 100.0);
-        assert_eq!(r.unit(), ElectricalResistanceUnit::Ohms);
-    }
-
-    #[test]
-    fn test_resistance_conversions() {
-        let r = ElectricalResistance::kilohms(1.0);
-        assert_eq!(r.to_ohms(), 1000.0);
-
-        let r2 = ElectricalResistance::milliohms(2000.0);
-        assert_eq!(r2.to_ohms(), 2.0);
-    }
-
-    #[test]
-    fn test_resistance_arithmetic() {
-        let r1 = ElectricalResistance::ohms(100.0);
-        let r2 = ElectricalResistance::ohms(50.0);
-        let sum = r1 + r2;
-        assert_eq!(sum.to_ohms(), 150.0);
     }
 }

@@ -1,9 +1,7 @@
 //! Density quantity and units.
 
-use super::mass::{Mass, MassUnit};
-use crate::core::Quantity;
-use crate::space::volume::{Volume, VolumeUnit};
-use std::ops::{Div, Mul};
+use super::mass::Mass;
+use crate::space::volume::Volume;
 
 // Conversion factors to kg/m³ (primary unit)
 // 1 L = 0.001 m³, so 1 kg/L = 1000 kg/m³
@@ -18,6 +16,7 @@ const G_PER_ML_FACTOR: f64 = 1000.0;
 const LB_PER_CUFT_FACTOR: f64 = 16.01846337396;
 // 1 lb/gal (US) ≈ 119.826 kg/m³
 const LB_PER_GAL_FACTOR: f64 = 119.8264273167;
+
 crate::quantity! {
     /// A quantity of density (mass per volume).
     ///
@@ -112,95 +111,10 @@ crate::quantity! {
         }
     }
 }
+
 impl Density {
     /// Creates a Density from mass and volume.
     pub fn from_mass_and_volume(mass: Mass, volume: Volume) -> Self {
-        let kg_per_m3 = mass.to_kilograms() / volume.to_cubic_meters();
-        Self::new(kg_per_m3, DensityUnit::KilogramsPerCubicMeter)
-    }
-}
-
-// Density * Volume = Mass
-impl Mul<Volume> for Density {
-    type Output = Mass;
-
-    fn mul(self, rhs: Volume) -> Self::Output {
-        let mass_kg = self.to_kilograms_per_cubic_meter() * rhs.to_cubic_meters();
-        Mass::new(mass_kg, MassUnit::Kilograms)
-    }
-}
-
-// Mass / Volume = Density
-impl Div<Volume> for Mass {
-    type Output = Density;
-
-    fn div(self, rhs: Volume) -> Self::Output {
-        Density::from_mass_and_volume(self, rhs)
-    }
-}
-
-// Mass / Density = Volume
-impl Div<Density> for Mass {
-    type Output = Volume;
-
-    fn div(self, rhs: Density) -> Self::Output {
-        let volume_m3 = self.to_kilograms() / rhs.to_kilograms_per_cubic_meter();
-        Volume::new(volume_m3, VolumeUnit::CubicMeters)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_density_creation() {
-        let d = Density::kilograms_per_cubic_meter(1000.0);
-        assert_eq!(d.value(), 1000.0);
-        assert_eq!(d.unit(), DensityUnit::KilogramsPerCubicMeter);
-    }
-
-    #[test]
-    fn test_density_conversions() {
-        // 1 kg/L = 1000 kg/m³
-        let d = Density::kilograms_per_liter(1.0);
-        assert_eq!(d.to_kilograms_per_cubic_meter(), 1000.0);
-
-        // 1 g/mL = 1 kg/L = 1000 kg/m³
-        let d2 = Density::grams_per_milliliter(1.0);
-        assert_eq!(d2.to_kilograms_per_liter(), 1.0);
-    }
-
-    #[test]
-    fn test_density_times_volume() {
-        // Water: 1000 kg/m³, 1 liter → 1 kg
-        let density = Density::kilograms_per_cubic_meter(1000.0);
-        let volume = Volume::liters(1.0);
-        let mass = density * volume;
-        assert!((mass.to_kilograms() - 1.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_mass_divided_by_volume() {
-        let mass = Mass::kilograms(2.0);
-        let volume = Volume::liters(1.0);
-        let density = mass / volume;
-        assert!((density.to_kilograms_per_cubic_meter() - 2000.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_mass_divided_by_density() {
-        let mass = Mass::kilograms(1.0);
-        let density = Density::kilograms_per_cubic_meter(1000.0);
-        let volume = mass / density;
-        assert!((volume.to_liters() - 1.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_from_mass_and_volume() {
-        let mass = Mass::grams(500.0);
-        let volume = Volume::milliliters(250.0);
-        let density = Density::from_mass_and_volume(mass, volume);
-        assert!((density.to_grams_per_milliliter() - 2.0).abs() < 1e-10);
+        mass / volume
     }
 }

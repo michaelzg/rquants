@@ -1,6 +1,4 @@
 //! Magnetic flux density quantity and units.
-use crate::core::Quantity;
-use std::ops::Mul;
 crate::quantity! {
     /// A quantity of magnetic flux density.
     ///
@@ -51,57 +49,5 @@ crate::quantity! {
                 si: false
             }
         }
-    }
-}
-// Cross-quantity operations
-use super::magnetic_flux::{MagneticFlux, MagneticFluxUnit};
-use crate::space::Area;
-
-// MagneticFluxDensity * Area = MagneticFlux (Φ = B·A)
-impl Mul<Area> for MagneticFluxDensity {
-    type Output = MagneticFlux;
-
-    fn mul(self, rhs: Area) -> Self::Output {
-        let webers = self.to_teslas() * rhs.to_square_meters();
-        MagneticFlux::new(webers, MagneticFluxUnit::Webers)
-    }
-}
-
-// Area * MagneticFluxDensity = MagneticFlux
-impl Mul<MagneticFluxDensity> for Area {
-    type Output = MagneticFlux;
-
-    fn mul(self, rhs: MagneticFluxDensity) -> Self::Output {
-        let webers = self.to_square_meters() * rhs.to_teslas();
-        MagneticFlux::new(webers, MagneticFluxUnit::Webers)
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_density_creation() {
-        let b = MagneticFluxDensity::teslas(0.5);
-        assert_eq!(b.value(), 0.5);
-        assert_eq!(b.unit(), MagneticFluxDensityUnit::Teslas);
-    }
-
-    #[test]
-    fn test_density_conversions() {
-        let b = MagneticFluxDensity::teslas(1.0);
-        assert_eq!(b.to_gauss(), 10000.0);
-
-        let b2 = MagneticFluxDensity::gauss(5000.0);
-        assert_eq!(b2.to_teslas(), 0.5);
-    }
-
-    #[test]
-    fn test_density_times_area() {
-        let b = MagneticFluxDensity::teslas(0.5);
-        let area = Area::square_meters(2.0);
-        let flux = b * area;
-        assert!((flux.to_webers() - 1.0).abs() < 1e-10);
     }
 }

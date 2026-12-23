@@ -11,6 +11,7 @@ const US_QUART_TO_CUBIC_METER: f64 = US_GALLON_TO_CUBIC_METER / 4.0;
 const US_PINT_TO_CUBIC_METER: f64 = US_GALLON_TO_CUBIC_METER / 8.0;
 const US_CUP_TO_CUBIC_METER: f64 = US_GALLON_TO_CUBIC_METER / 16.0;
 const US_FL_OZ_TO_CUBIC_METER: f64 = US_GALLON_TO_CUBIC_METER / 128.0;
+
 crate::quantity! {
     /// A quantity of volume.
     ///
@@ -149,41 +150,5 @@ crate::quantity! {
                 si: false
             }
         }
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_volume_creation() {
-        let v = Volume::liters(1.0);
-        assert_eq!(v.value(), 1.0);
-        assert_eq!(v.unit(), VolumeUnit::Liters);
-    }
-
-    #[test]
-    fn test_volume_conversions() {
-        let v = Volume::liters(1000.0);
-        assert!((v.to_cubic_meters() - 1.0).abs() < 1e-10);
-
-        let v2 = Volume::liters(1.0);
-        assert!((v2.to_milliliters() - 1000.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_volume_arithmetic() {
-        let v1 = Volume::liters(500.0);
-        let v2 = Volume::liters(500.0);
-        let sum = v1 + v2;
-        assert_eq!(sum.to_liters(), 1000.0);
-    }
-
-    #[test]
-    fn test_gallon_conversions() {
-        let v = Volume::us_gallons(1.0);
-        // 1 US gallon ≈ 3.785 liters
-        assert!((v.to_liters() - 3.785).abs() < 0.01);
     }
 }

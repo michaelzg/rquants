@@ -70,7 +70,7 @@ macro_rules! quantity {
 
         impl ::std::fmt::Display for $unit {
             fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-                write!(f, "{}", $crate::core::UnitOfMeasure::symbol(self))
+                f.write_str(self.symbol())
             }
         }
 
@@ -108,7 +108,7 @@ macro_rules! quantity {
             $(
                 $(#[$unit_meta])*
                 pub fn $ctor(value: f64) -> Self {
-                    <Self as $crate::core::Quantity>::new(value, $unit::$unit_variant)
+                    Self::new_const(value, $unit::$unit_variant)
                 }
 
                 $(#[$unit_meta])*
@@ -120,12 +120,7 @@ macro_rules! quantity {
 
         impl ::std::fmt::Display for $quantity {
             fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-                write!(
-                    f,
-                    "{} {}",
-                    self.value,
-                    $crate::core::UnitOfMeasure::symbol(&self.unit)
-                )
+                write!(f, "{} {}", self.value, self.unit)
             }
         }
 
@@ -163,8 +158,8 @@ macro_rules! quantity {
             type Output = $quantity;
 
             fn add(self, rhs: Self) -> Self::Output {
-                let rhs_value = $crate::core::Quantity::to(&rhs, self.unit);
-                <$quantity as $crate::core::Quantity>::new(self.value + rhs_value, self.unit)
+                let rhs = $crate::core::Quantity::to(&rhs, self.unit);
+                $quantity::new_const(self.value + rhs, self.unit)
             }
         }
 
@@ -178,8 +173,8 @@ macro_rules! quantity {
             type Output = $quantity;
 
             fn sub(self, rhs: Self) -> Self::Output {
-                let rhs_value = $crate::core::Quantity::to(&rhs, self.unit);
-                <$quantity as $crate::core::Quantity>::new(self.value - rhs_value, self.unit)
+                let rhs = $crate::core::Quantity::to(&rhs, self.unit);
+                $quantity::new_const(self.value - rhs, self.unit)
             }
         }
 
@@ -193,7 +188,7 @@ macro_rules! quantity {
             type Output = $quantity;
 
             fn mul(self, rhs: f64) -> Self::Output {
-                <$quantity as $crate::core::Quantity>::new(self.value * rhs, self.unit)
+                $quantity::new_const(self.value * rhs, self.unit)
             }
         }
 
@@ -207,7 +202,7 @@ macro_rules! quantity {
             type Output = $quantity;
 
             fn mul(self, rhs: $quantity) -> Self::Output {
-                <$quantity as $crate::core::Quantity>::new(self * rhs.value, rhs.unit)
+                rhs * self
             }
         }
 
@@ -215,7 +210,7 @@ macro_rules! quantity {
             type Output = $quantity;
 
             fn div(self, rhs: f64) -> Self::Output {
-                <$quantity as $crate::core::Quantity>::new(self.value / rhs, self.unit)
+                $quantity::new_const(self.value / rhs, self.unit)
             }
         }
 
@@ -238,7 +233,7 @@ macro_rules! quantity {
             type Output = $quantity;
 
             fn neg(self) -> Self::Output {
-                <$quantity as $crate::core::Quantity>::new(-self.value, self.unit)
+                $quantity::new_const(-self.value, self.unit)
             }
         }
 
@@ -247,10 +242,7 @@ macro_rules! quantity {
                 let total = iter.fold(0.0, |total, quantity| {
                     total + $crate::core::Quantity::to_primary(&quantity)
                 });
-                <$quantity as $crate::core::Quantity>::new(
-                    total,
-                    <$dimension as $crate::core::Dimension>::primary_unit(),
-                )
+                $quantity::new_const(total, $unit::$primary)
             }
         }
 

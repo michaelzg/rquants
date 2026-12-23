@@ -1,6 +1,7 @@
 //! Angle quantity and units.
 
 use std::f64::consts::PI;
+
 crate::quantity! {
     /// A quantity of angle.
     ///
@@ -78,6 +79,7 @@ crate::quantity! {
         }
     }
 }
+
 impl Angle {
     // Trigonometric functions
     /// Returns the sine of this angle.
@@ -113,50 +115,5 @@ impl Angle {
     /// Creates an angle from atan2(y, x).
     pub fn atan2(y: f64, x: f64) -> Self {
         Self::radians(y.atan2(x))
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_angle_creation() {
-        let a = Angle::degrees(90.0);
-        assert_eq!(a.value(), 90.0);
-        assert_eq!(a.unit(), AngleUnit::Degrees);
-    }
-
-    #[test]
-    fn test_angle_conversions() {
-        let a = Angle::degrees(180.0);
-        assert!((a.to_radians() - PI).abs() < 1e-10);
-
-        let a2 = Angle::turns(1.0);
-        assert!((a2.to_degrees() - 360.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_trig_functions() {
-        let a = Angle::degrees(90.0);
-        assert!((a.sin() - 1.0).abs() < 1e-10);
-        assert!(a.cos().abs() < 1e-10);
-
-        let a2 = Angle::degrees(45.0);
-        assert!((a2.tan() - 1.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_inverse_trig() {
-        let a = Angle::asin(1.0);
-        assert!((a.to_degrees() - 90.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_angle_arithmetic() {
-        let a1 = Angle::degrees(45.0);
-        let a2 = Angle::degrees(45.0);
-        let sum = a1 + a2;
-        assert!((sum.to_degrees() - 90.0).abs() < 1e-10);
     }
 }

@@ -76,51 +76,27 @@ pub trait Dimension {
     /// Returns a `QuantityParseError` if the string cannot be parsed.
     fn parse(s: &str) -> Result<Self::Quantity, QuantityParseError> {
         let s = s.trim();
-
-        // Try to find the split between value and unit
-        // Handle formats like "10m", "10 m", "10.5 m", "-10.5 m"
-        let (value_str, unit_str) = parse_value_and_unit(s, Self::name())?;
-
-        let value: f64 = value_str.parse().map_err(|_| QuantityParseError {
-            dimension: Self::name().to_string(),
-            input: s.to_string(),
-        })?;
-
-        let unit = Self::unit_by_symbol(unit_str.trim()).ok_or_else(|| QuantityParseError {
-            dimension: Self::name().to_string(),
-            input: s.to_string(),
-        })?;
-
-        Ok(Self::Quantity::new(value, unit))
+        let (value, unit) = parse_value_and_unit(s, Self::name())?;
+        match (value.parse(), Self::unit_by_symbol(unit)) {
+            (Ok(value), Some(unit)) => Ok(Self::Quantity::new(value, unit)),
+            _ => Err(QuantityParseError::new(Self::name(), s)),
+        }
     }
 }
 
-/// Helper function to parse a value and unit from a string.
+/// Splits a string such as `"10m"` or `"-10.5 m"` into its number and its
+/// trimmed unit.
 pub(crate) fn parse_value_and_unit<'a>(
     s: &'a str,
     dimension: &str,
 ) -> Result<(&'a str, &'a str), QuantityParseError> {
     let s = s.trim_start();
-    let value_end = numeric_prefix_len(s.as_bytes());
-
-    if value_end == 0 {
-        return Err(QuantityParseError {
-            dimension: dimension.to_string(),
-            input: s.to_string(),
-        });
+    let (value, unit) = s.split_at(numeric_prefix_len(s.as_bytes()));
+    let unit = unit.trim();
+    if value.is_empty() || unit.is_empty() {
+        return Err(QuantityParseError::new(dimension, s));
     }
-
-    let (value_str, unit_str) = s.split_at(value_end);
-    let unit_str = unit_str.trim();
-
-    if unit_str.is_empty() {
-        return Err(QuantityParseError {
-            dimension: dimension.to_string(),
-            input: s.to_string(),
-        });
-    }
-
-    Ok((value_str, unit_str))
+    Ok((value, unit))
 }
 
 /// Returns the length of the longest prefix of `bytes` that looks like an `f64`
@@ -183,45 +159,6 @@ pub(crate) fn numeric_prefix_len(bytes: &[u8]) -> usize {
 mod tests {
     use super::*;
 
-    #[test]
-    fn test_parse_value_and_unit() {
-        assert_eq!(parse_value_and_unit("10 m", "Test").unwrap(), ("10", "m"));
-        assert_eq!(parse_value_and_unit("10m", "Test").unwrap(), ("10", "m"));
-        assert_eq!(
-            parse_value_and_unit("-10.5 kg", "Test").unwrap(),
-            ("-10.5", "kg")
-        );
-        assert_eq!(
-            parse_value_and_unit("1.5e10 m", "Test").unwrap(),
-            ("1.5e10", "m")
-        );
-        assert_eq!(
-            parse_value_and_unit("1.5E-10 m", "Test").unwrap(),
-            ("1.5E-10", "m")
-        );
-        assert_eq!(parse_value_and_unit("10µm", "Test").unwrap(), ("10", "µm"));
-        assert_eq!(parse_value_and_unit("10eV", "Test").unwrap(), ("10", "eV"));
-        assert_eq!(
-            parse_value_and_unit("1e3eV", "Test").unwrap(),
-            ("1e3", "eV")
-        );
-        assert_eq!(
-            parse_value_and_unit("1e-3 EB", "Test").unwrap(),
-            ("1e-3", "EB")
-        );
-        assert_eq!(parse_value_and_unit(".5 m", "Test").unwrap(), (".5", "m"));
-        assert_eq!(parse_value_and_unit("inf m", "Test").unwrap(), ("inf", "m"));
-        assert_eq!(
-            parse_value_and_unit("-inf m", "Test").unwrap(),
-            ("-inf", "m")
-        );
-        assert_eq!(parse_value_and_unit("NaN m", "Test").unwrap(), ("NaN", "m"));
-        assert_eq!(
-            parse_value_and_unit("+Infinity m", "Test").unwrap(),
-            ("+Infinity", "m")
-        );
-    }
-
     /// Exhaustive over every string of up to 5 characters from an alphabet
     /// of float-literal characters: the scanner takes the whole string
     /// exactly when `f64::from_str` accepts it.
@@ -265,17 +202,5 @@ mod tests {
                 "scanner and f64::from_str disagree on {candidate:?}"
             );
         }
-    }
-
-    #[test]
-    fn test_parse_value_and_unit_errors() {
-        let err = parse_value_and_unit("m", "Length").unwrap_err();
-        assert_eq!(err.dimension, "Length");
-
-        assert!(parse_value_and_unit("10", "Length").is_err()); // No unit
-        assert!(parse_value_and_unit("", "Length").is_err()); // Empty
-        assert!(parse_value_and_unit("- 5 m", "Length").is_err()); // Sign alone
-        assert!(parse_value_and_unit(". m", "Length").is_err()); // No digits
-        assert!(parse_value_and_unit("inf", "Length").is_err()); // No unit
     }
 }

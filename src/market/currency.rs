@@ -2,114 +2,77 @@
 
 use std::fmt;
 
-/// Currency represents a unit of money.
-///
-/// Each currency has a code (e.g., "USD"), name (e.g., "US Dollar"),
-/// symbol (e.g., "$"), and the number of decimal places for formatting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Currency {
+macro_rules! currencies {
+    ($($(#[$meta:meta])* $code:ident, $name:literal, $symbol:literal, $decimals:literal;)+) => {
+        /// Currency represents a unit of money.
+        ///
+        /// Each currency has a code (e.g., "USD"), name (e.g., "US Dollar"),
+        /// symbol (e.g., "$"), and the number of decimal places for formatting.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[non_exhaustive]
+        pub enum Currency {
+            $($(#[$meta])* $code,)+
+        }
+
+        impl Currency {
+            /// All available currencies.
+            pub const ALL: &'static [Currency] = &[$(Currency::$code),+];
+
+            /// Returns the currency code (e.g., "USD").
+            pub fn code(&self) -> &'static str {
+                match self {
+                    $(Currency::$code => stringify!($code),)+
+                }
+            }
+
+            /// Returns the full currency name (e.g., "US Dollar").
+            pub fn name(&self) -> &'static str {
+                match self {
+                    $(Currency::$code => $name,)+
+                }
+            }
+
+            /// Returns the currency symbol (e.g., "$").
+            pub fn symbol(&self) -> &'static str {
+                match self {
+                    $(Currency::$code => $symbol,)+
+                }
+            }
+
+            /// Returns the number of decimal places used for formatting (e.g., 2 for USD, 0 for JPY).
+            pub fn format_decimals(&self) -> u8 {
+                match self {
+                    $(Currency::$code => $decimals,)+
+                }
+            }
+        }
+    };
+}
+
+currencies! {
     /// United States Dollar
-    USD,
+    USD, "US Dollar", "$", 2;
     /// Euro
-    EUR,
+    EUR, "Euro", "€", 2;
     /// British Pound Sterling
-    GBP,
+    GBP, "British Pound Sterling", "£", 2;
     /// Japanese Yen
-    JPY,
+    JPY, "Japanese Yen", "¥", 0;
     /// Swiss Franc
-    CHF,
+    CHF, "Swiss Franc", "CHF", 2;
     /// Canadian Dollar
-    CAD,
+    CAD, "Canadian Dollar", "C$", 2;
     /// Australian Dollar
-    AUD,
+    AUD, "Australian Dollar", "A$", 2;
     /// Chinese Yuan Renminbi
-    CNY,
+    CNY, "Chinese Yuan Renminbi", "¥", 2;
     /// Indian Rupee
-    INR,
+    INR, "Indian Rupee", "₹", 2;
     /// Bitcoin
-    BTC,
+    BTC, "Bitcoin", "₿", 8;
 }
 
 impl Currency {
-    /// Returns the currency code (e.g., "USD").
-    pub fn code(&self) -> &'static str {
-        match self {
-            Currency::USD => "USD",
-            Currency::EUR => "EUR",
-            Currency::GBP => "GBP",
-            Currency::JPY => "JPY",
-            Currency::CHF => "CHF",
-            Currency::CAD => "CAD",
-            Currency::AUD => "AUD",
-            Currency::CNY => "CNY",
-            Currency::INR => "INR",
-            Currency::BTC => "BTC",
-        }
-    }
-
-    /// Returns the full currency name (e.g., "US Dollar").
-    pub fn name(&self) -> &'static str {
-        match self {
-            Currency::USD => "US Dollar",
-            Currency::EUR => "Euro",
-            Currency::GBP => "British Pound Sterling",
-            Currency::JPY => "Japanese Yen",
-            Currency::CHF => "Swiss Franc",
-            Currency::CAD => "Canadian Dollar",
-            Currency::AUD => "Australian Dollar",
-            Currency::CNY => "Chinese Yuan Renminbi",
-            Currency::INR => "Indian Rupee",
-            Currency::BTC => "Bitcoin",
-        }
-    }
-
-    /// Returns the currency symbol (e.g., "$").
-    pub fn symbol(&self) -> &'static str {
-        match self {
-            Currency::USD => "$",
-            Currency::EUR => "€",
-            Currency::GBP => "£",
-            Currency::JPY => "¥",
-            Currency::CHF => "CHF",
-            Currency::CAD => "C$",
-            Currency::AUD => "A$",
-            Currency::CNY => "¥",
-            Currency::INR => "₹",
-            Currency::BTC => "₿",
-        }
-    }
-
-    /// Returns the number of decimal places used for formatting (e.g., 2 for USD, 0 for JPY).
-    pub fn format_decimals(&self) -> u8 {
-        match self {
-            Currency::USD => 2,
-            Currency::EUR => 2,
-            Currency::GBP => 2,
-            Currency::JPY => 0,
-            Currency::CHF => 2,
-            Currency::CAD => 2,
-            Currency::AUD => 2,
-            Currency::CNY => 2,
-            Currency::INR => 2,
-            Currency::BTC => 8,
-        }
-    }
-
-    /// All available currencies.
-    pub const ALL: &'static [Currency] = &[
-        Currency::USD,
-        Currency::EUR,
-        Currency::GBP,
-        Currency::JPY,
-        Currency::CHF,
-        Currency::CAD,
-        Currency::AUD,
-        Currency::CNY,
-        Currency::INR,
-        Currency::BTC,
-    ];
-
     /// Attempts to parse a currency from a code string.
     pub fn from_code(code: &str) -> Option<Currency> {
         Self::ALL
@@ -122,36 +85,5 @@ impl Currency {
 impl fmt::Display for Currency {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.code())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_currency_properties() {
-        assert_eq!(Currency::USD.code(), "USD");
-        assert_eq!(Currency::USD.name(), "US Dollar");
-        assert_eq!(Currency::USD.symbol(), "$");
-        assert_eq!(Currency::USD.format_decimals(), 2);
-
-        assert_eq!(Currency::JPY.format_decimals(), 0);
-        assert_eq!(Currency::BTC.format_decimals(), 8);
-    }
-
-    #[test]
-    fn test_currency_from_code() {
-        for currency in Currency::ALL {
-            assert_eq!(Currency::from_code(currency.code()), Some(*currency));
-        }
-        assert_eq!(Currency::from_code("usd"), None);
-        assert_eq!(Currency::from_code("INVALID"), None);
-    }
-
-    #[test]
-    fn test_currency_display() {
-        assert_eq!(format!("{}", Currency::USD), "USD");
-        assert_eq!(format!("{}", Currency::EUR), "EUR");
     }
 }

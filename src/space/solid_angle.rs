@@ -1,6 +1,7 @@
 //! Solid angle quantity and units.
 
 use std::f64::consts::PI;
+
 crate::quantity! {
     /// A quantity of solid angle.
     ///
@@ -50,31 +51,5 @@ crate::quantity! {
                 si: false
             }
         }
-    }
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::core::Quantity;
-
-    #[test]
-    fn test_solid_angle_creation() {
-        let sa = SolidAngle::steradians(1.0);
-        assert_eq!(sa.value(), 1.0);
-        assert_eq!(sa.unit(), SolidAngleUnit::Steradians);
-    }
-
-    #[test]
-    fn test_solid_angle_conversions() {
-        let sa = SolidAngle::spheres(1.0);
-        assert!((sa.to_steradians() - 4.0 * PI).abs() < 1e-10);
-    }
-
-    #[test]
-    fn test_solid_angle_arithmetic() {
-        let sa1 = SolidAngle::steradians(1.0);
-        let sa2 = SolidAngle::steradians(1.0);
-        let sum = sa1 + sa2;
-        assert_eq!(sum.to_steradians(), 2.0);
     }
 }
