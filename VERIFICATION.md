@@ -27,7 +27,7 @@ type through random inputs:
 | File | Covers |
 | --- | --- |
 | `quantity_properties.rs` | conversion, arithmetic, ordering, rounding, parsing and serde, for each of the 53 dimensions |
-| `relation_properties.rs` | every operator between quantities (`Length / Time = Velocity`), against the SI values of its operands |
+| `relation_properties.rs` | every operator between quantities (`Length / Time = Velocity`), against the SI values of its operands, and that no other operators exist (`Length + Time` doesn't compile) |
 | `core_properties.rs` | ranges, ratios, rates, `Dimensionless`, parsing, metric and binary prefixes |
 | `market_properties.rs` | money, currencies, exchange rates, prices |
 | `thermal_properties.rs` | temperature scales, degrees, thermal capacity |

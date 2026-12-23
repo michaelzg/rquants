@@ -94,7 +94,7 @@ cargo run
 
 You should see output like:
 
-```
+```text
 Marathon pace: 20.86 km/h
 That's 12.96 mph
 ```
@@ -119,6 +119,8 @@ y = 10;           // OK
 ### 3.2 Types Are Inferred (Usually)
 
 ```rust
+use rquants::prelude::*;
+
 let distance = Length::meters(100.0);  // Rust infers: distance is Length
 let time = Time::seconds(9.58);       // Rust infers: time is Time
 let speed = distance / time;           // Rust infers: speed is Velocity
@@ -142,6 +144,8 @@ let value = x.unwrap_or(0);
 Where Scala uses `Option[T]`, Rust uses `Option<T>`. Where Scala uses `Try[T]` or `Either[E, T]`, Rust uses `Result<T, E>`.
 
 ```rust
+use rquants::prelude::*;
+
 // Handling a Result (like Scala's Try)
 let rate = CurrencyExchangeRate::new(Currency::USD, Currency::EUR, 0.85);
 match rate.convert(Money::usd(100.0)) {
@@ -192,6 +196,8 @@ trait Quantity[A] {
 
 ```rust
 // Rust
+use rquants::prelude::UnitOfMeasure;
+
 trait Quantity {
     type Unit: UnitOfMeasure;
     fn value(&self) -> f64;
@@ -309,6 +315,8 @@ let pressure = Pressure::pascals(101325.0);
 ### Generic Constructor
 
 ```rust
+use rquants::prelude::*;
+
 // Type::new(value, UnitEnum::Variant)
 let length = Length::new(100.0, LengthUnit::Meters);
 let time = Time::new(60.0, TimeUnit::Seconds);
@@ -323,6 +331,8 @@ This is useful when the unit comes from a variable or configuration.
 ### Getting a Numeric Value in a Specific Unit
 
 ```rust
+use rquants::prelude::*;
+
 let marathon = Length::kilometers(42.195);
 
 // to_<unit_name>() returns f64
@@ -336,6 +346,8 @@ let feet: f64 = marathon.to_feet();            // 138435.0...
 ### Getting a Quantity in a Different Unit
 
 ```rust
+use rquants::prelude::*;
+
 let marathon = Length::kilometers(42.195);
 
 // in_unit() returns a new Length with the value re-expressed
@@ -348,6 +360,10 @@ println!("{}", in_miles);  // "26.2188... mi"
 ### Using the Quantity Trait's `to` Method
 
 ```rust
+use rquants::prelude::*;
+
+let marathon = Length::kilometers(42.195);
+
 // .to(UnitEnum) returns f64 -- same as the named to_xxx() methods
 let miles = marathon.to(LengthUnit::Miles);
 ```
@@ -359,6 +375,8 @@ let miles = marathon.to(LengthUnit::Miles);
 ### Same-Type Arithmetic
 
 ```rust
+use rquants::prelude::*;
+
 let a = Length::meters(100.0);
 let b = Length::meters(50.0);
 
@@ -377,6 +395,8 @@ This is identical to Scala squants.
 This is where rquants shines -- the compiler enforces dimensional correctness:
 
 ```rust
+use rquants::prelude::*;
+
 // Length / Time = Velocity
 let distance = Length::meters(100.0);
 let time = Time::seconds(10.0);
@@ -409,10 +429,12 @@ let energy: Energy = power * duration;
 
 If you try an invalid combination, the compiler will stop you:
 
-```rust
+```rust,compile_fail,E0308
+use rquants::prelude::*;
+
 // This does NOT compile:
-// let nonsense = Length::meters(5.0) + Mass::kilograms(3.0);
-// Error: no implementation for `Length + Mass`
+let nonsense = Length::meters(5.0) + Mass::kilograms(3.0);
+// Error: mismatched types, expected `Length`, found `Mass`
 ```
 
 ---
@@ -473,6 +495,8 @@ println!("{:.1}°C", body_temp.to_celsius_scale());    // 37.0°C
 These convert magnitudes only, with no zero offset:
 
 ```rust
+use rquants::prelude::*;
+
 // A change of 5 degrees Celsius = a change of 9 degrees Fahrenheit
 let delta = Temperature::celsius(5.0);
 println!("{:.0}°F change", delta.to_fahrenheit_degrees());  // 9°F change
@@ -487,6 +511,8 @@ println!("{:.0}°C change", one_k.to_celsius_degrees());     // 1°C change
 When you add or subtract temperatures, the right operand is treated as a degree change, not a scale value:
 
 ```rust
+use rquants::prelude::*;
+
 // Room is 72°F, increase by 5°C worth of degrees
 let room = Temperature::fahrenheit(72.0);
 let increase = Temperature::celsius(5.0); // 5°C = 9°F as degrees
@@ -517,6 +543,8 @@ let euros = 25.00.eur();
 ### Arithmetic (Same Currency Only)
 
 ```rust
+use rquants::prelude::*;
+
 let a = Money::usd(100.0);
 let b = Money::usd(30.0);
 
@@ -530,6 +558,8 @@ let ratio = (a / b).unwrap(); // 3.333... (f64)
 Adding different currencies returns an error:
 
 ```rust
+use rquants::prelude::*;
+
 let result = Money::usd(100.0) + Money::eur(50.0);
 assert!(result.is_err());
 ```
@@ -537,6 +567,8 @@ assert!(result.is_err());
 ### Currency Exchange
 
 ```rust
+use rquants::prelude::*;
+
 // Define an exchange rate: 1 USD = 0.92 EUR
 let rate = CurrencyExchangeRate::new(Currency::USD, Currency::EUR, 0.92);
 
@@ -553,6 +585,8 @@ let back = rate.convert(euros).unwrap();     // 100.00 USD
 `Price<Q>` works with any quantity type:
 
 ```rust
+use rquants::prelude::*;
+
 // Price per unit of energy
 let electricity = Price::new(Money::usd(0.12), Energy::kilowatt_hours(1.0));
 let bill = electricity * Energy::kilowatt_hours(900.0);
@@ -578,6 +612,8 @@ println!("Fill up: {}", fill_cost);  // 52.5 USD
 Quantities in different units are compared by converting to a common base:
 
 ```rust
+use rquants::prelude::*;
+
 let a = Length::meters(1000.0);
 let b = Length::kilometers(1.0);
 assert_eq!(a, b);  // true: both are 1000 meters
@@ -586,6 +622,8 @@ assert_eq!(a, b);  // true: both are 1000 meters
 ### Ordering
 
 ```rust
+use rquants::prelude::*;
+
 let short = Length::meters(100.0);
 let long = Length::kilometers(1.0);
 
@@ -598,7 +636,7 @@ assert!(long > short);
 Floating-point arithmetic can produce tiny errors. Use `approx_eq`:
 
 ```rust
-use rquants::core::quantity::ApproxEq;
+use rquants::prelude::*;
 
 let a = Length::meters(1.0);
 let b = Length::meters(1.0000000001);
@@ -611,14 +649,13 @@ assert!(a.approx_eq(&b, &tolerance));
 
 ```rust
 use rquants::core::quantity_range::QuantityRange;
+use rquants::prelude::*;
 
-let range = QuantityRange::new(
-    Length::meters(0.0),
-    Length::meters(100.0),
-);
+// `new` returns an error unless the first bound is less than the second.
+let range = QuantityRange::new(Length::meters(0.0), Length::meters(100.0)).unwrap();
 
-assert!(range.contains(Length::meters(50.0)));
-assert!(!range.contains(Length::meters(150.0)));
+assert!(range.contains(&Length::meters(50.0)));
+assert!(!range.contains(&Length::meters(150.0)));
 ```
 
 ---
@@ -628,6 +665,8 @@ assert!(!range.contains(Length::meters(150.0)));
 ### Gotcha 1: f64 Literals Need a Decimal Point
 
 ```rust
+use rquants::prelude::*;
+
 // Won't work with the DSL:
 // let d = 100.meters();  // ERROR: i32 doesn't have .meters()
 
@@ -637,11 +676,13 @@ let d = 100.0.meters();   // OK
 let d = (100 as f64).meters();
 ```
 
-Some DSL traits are also implemented for `i32`, so `100.usd()` works for Money, but for consistency always use `f64` literals (`100.0`).
+The extension methods exist only on `f64`, for every quantity and for `Money`.
 
 ### Gotcha 2: Printing Quantities
 
 ```rust
+use rquants::prelude::*;
+
 let v = Velocity::kilometers_per_hour(100.0);
 
 // Display trait gives you "value unit":
@@ -657,6 +698,8 @@ println!("{:.1} mph", v.to_miles_per_hour());         // "62.1 mph"
 Unlike many Rust types, quantities are `Copy` (like Scala value types). You can use them freely without worrying about ownership:
 
 ```rust
+use rquants::prelude::*;
+
 let distance = Length::meters(100.0);
 let d1 = distance;  // copies, not moves
 let d2 = distance;  // still valid!
@@ -682,6 +725,8 @@ Without it, you'd need to import each type and trait individually.
 ### Pattern: Extracting Value and Unit
 
 ```rust
+use rquants::prelude::*;
+
 let length = Length::kilometers(42.195);
 
 // Get the raw value and unit
@@ -696,6 +741,8 @@ println!("{:.2} {}", value, symbol);  // "26.22 mi"
 ### Pattern: Working with Collections
 
 ```rust
+use rquants::prelude::*;
+
 let readings = vec![
     Length::meters(10.0),
     Length::meters(20.0),
@@ -795,7 +842,7 @@ println!("Max: {:?}", max);  // Some(30 m)
 | DSL | Implicit conversions | Extension traits on `f64` |
 | `Temperature` | Extends `Quantity` | Separate type. Conversions are not linear |
 | Currencies | More than 30, open | 10, closed enum |
-| Ranges | `q +- tol`, `a to b` | `QuantityRange::new(a, b)` |
+| Ranges | `q +- tol`, `a to b` | `QuantityRange::new(a, b)`, returns a `Result` |
 | Serialization | JVM `Serializable` | Optional `serde` feature |
 
 Not ported yet:
@@ -813,4 +860,4 @@ Not ported yet:
 1. Browse the examples: `cargo run --example basic_usage`
 2. Read the API docs: `cargo doc --open`
 3. Look at the [README](README.md) for the full list of modules
-4. Explore the test files in each module for more usage examples -- Rust tests are in the same file as the code (look for `#[cfg(test)] mod tests { ... }` at the bottom of each `.rs` file)
+4. Explore the [tests](tests) for more usage. `tests/reference_values.rs` lists every unit with its constructor and value

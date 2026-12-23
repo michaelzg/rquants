@@ -11,6 +11,7 @@ mod support;
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
 use rquants::prelude::*;
+use std::collections::HashSet;
 use std::ops::{Div, Mul};
 use support::dimensions::*;
 use support::*;
@@ -60,6 +61,10 @@ macro_rules! relations {
                     $check::<$a, $b, $c>(a, b)?;
                 }
             )+
+        }
+
+        pub fn pairs() -> HashSet<(&'static str, &'static str)> {
+            HashSet::from([$((stringify!($a), stringify!($b))),+])
         }
     };
 }
@@ -297,4 +302,88 @@ proptest! {
         let charge: ElectricCharge = volts / energy;
         prop_assert!(close(charge.to_coulombs(), si::<EnergyDimension>(energy) / v));
     }
+}
+
+/// `probe!(name: Trait)` makes `name::Probe::<A, B>::EXISTS` true exactly when
+/// `A: Trait<B>`. The inherent constant wins over the trait's, but it's there
+/// only when the bound holds.
+macro_rules! probe {
+    ($($name:ident: $operator:path;)+) => {$(
+        mod $name {
+            pub struct Probe<A, B>(std::marker::PhantomData<(A, B)>);
+
+            impl<A: $operator, B> Probe<A, B> {
+                pub const EXISTS: bool = true;
+            }
+        }
+    )+};
+}
+
+trait Missing {
+    const EXISTS: bool = false;
+}
+
+impl<T> Missing for T {}
+
+probe! {
+    add: std::ops::Add<B>;
+    sub: std::ops::Sub<B>;
+    mul: std::ops::Mul<B>;
+    div: std::ops::Div<B>;
+    eq: PartialEq<B>;
+    ord: PartialOrd<B>;
+}
+
+/// `(left, right, [+, -, *, /, ==, <])` for every pair of dimensions.
+macro_rules! operator_matrix {
+    ($($name:ident => $dimension:ident;)+) => {
+        operator_matrix!(@rows [$($dimension)+] $($dimension)+)
+    };
+    (@rows $all:tt $($a:ident)+) => {
+        [$(operator_matrix!(@row $a $all)),+].concat()
+    };
+    (@row $a:ident [$($b:ident)+]) => {{
+        type A = <$a as Dimension>::Quantity;
+        [$((stringify!($a), stringify!($b), {
+            type B = <$b as Dimension>::Quantity;
+            [
+                add::Probe::<A, B>::EXISTS,
+                sub::Probe::<A, B>::EXISTS,
+                mul::Probe::<A, B>::EXISTS,
+                div::Probe::<A, B>::EXISTS,
+                eq::Probe::<A, B>::EXISTS,
+                ord::Probe::<A, B>::EXISTS,
+            ]
+        })),+]
+    }};
+}
+
+/// An operator exists only where it has a meaning, so `Length + Time` doesn't
+/// compile, and every one that exists is tested above.
+#[test]
+fn no_other_operators_exist() {
+    let mut products = products::pairs();
+    // Tested in `core_properties.rs`.
+    products.insert(("DimensionlessDimension", "DimensionlessDimension"));
+    let mut quotients = quotients::pairs();
+    // The inverted ones, tested in
+    // `potential_divided_by_power_or_energy_is_inverted`.
+    quotients.insert(("ElectricPotentialDimension", "PowerDimension"));
+    quotients.insert(("ElectricPotentialDimension", "EnergyDimension"));
+
+    let mut wrong = Vec::new();
+    for (a, b, exists) in with_all_dimensions!(operator_matrix) {
+        let same = a == b;
+        let product = products.contains(&(a, b)) || products.contains(&(b, a));
+        let quotient = same || quotients.contains(&(a, b));
+        let expected = [same, same, product, quotient, same, same];
+        if exists != expected {
+            wrong.push(format!("{a}, {b}: {exists:?}, expected {expected:?}"));
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "[+, -, *, /, ==, <]:\n{}",
+        wrong.join("\n")
+    );
 }

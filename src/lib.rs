@@ -20,6 +20,14 @@
 //! assert!((force.to_newtons() - 98.0).abs() < 1e-10);
 //! ```
 //!
+//! Operators that make no physical sense don't exist:
+//!
+//! ```rust,compile_fail,E0308
+//! use rquants::prelude::*;
+//!
+//! let nonsense = Length::meters(100.0) + Time::seconds(9.58);
+//! ```
+//!
 //! # Units
 //!
 //! Each value keeps the unit that you gave it. Use `to_<unit>()` to read the
@@ -78,3 +86,7 @@ pub use crate::core::{Dimension, Quantity, UnitOfMeasure};
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
 struct ReadmeDoctests;
+
+#[cfg(doctest)]
+#[doc = include_str!("../TUTORIAL.md")]
+struct TutorialDoctests;
