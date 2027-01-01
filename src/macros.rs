@@ -30,6 +30,7 @@ macro_rules! quantity {
             }
         }
     ) => {
+        #[doc = concat!("Units of [`", stringify!($quantity), "`].")]
         $(#[$unit_type_meta])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         #[non_exhaustive]
@@ -41,26 +42,31 @@ macro_rules! quantity {
         }
 
         impl $unit {
+            /// Every unit, in declaration order.
             pub const ALL: &'static [$unit] = &[
                 $($unit::$unit_variant,)+
             ];
 
+            /// Returns the symbol of this unit, as `Display` prints it.
             pub fn symbol(&self) -> &'static str {
                 match self {
                     $($unit::$unit_variant => $symbol,)+
                 }
             }
 
+            /// Returns the size of this unit in the primary unit.
             pub fn conversion_factor(&self) -> f64 {
                 match self {
                     $($unit::$unit_variant => $factor,)+
                 }
             }
 
+            /// Returns true if this is the primary unit, whose factor is 1.
             pub fn is_primary(&self) -> bool {
                 matches!(self, $unit::$primary)
             }
 
+            /// Returns true if this is an SI unit.
             pub fn is_si(&self) -> bool {
                 match self {
                     $($unit::$unit_variant => $is_si,)+
@@ -285,6 +291,7 @@ macro_rules! quantity {
             }
         }
 
+        #[doc = concat!("The dimension of [`", stringify!($quantity), "`]: its units and parsing.")]
         $(#[$dimension_meta])*
         pub struct $dimension;
 
@@ -309,6 +316,7 @@ macro_rules! quantity {
             }
         }
 
+        #[doc = concat!("Methods on `f64` that create a [`", stringify!($quantity), "`].")]
         $(#[$conversions_meta])*
         pub trait $conversions {
             $(

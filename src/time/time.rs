@@ -114,7 +114,10 @@ crate::quantity! {
 }
 
 impl Time {
-    /// Returns the value in milliseconds as a long (truncated).
+    /// Returns the value in whole milliseconds, truncated toward zero.
+    ///
+    /// Values outside the range of `i64` give `i64::MIN` or `i64::MAX`, and NaN
+    /// gives 0.
     pub fn millis(&self) -> i64 {
         self.to_milliseconds() as i64
     }

@@ -24,11 +24,8 @@ crate::quantity! {
     /// assert!((result - 50.0).abs() < 1e-10);
     /// ```
     pub quantity Dimensionless {
-        /// Units of dimensionless measurement.
         unit: DimensionlessUnit;
-        /// Dimension marker for dimensionless quantities.
         dimension: DimensionlessDimension;
-        /// Extension trait for creating dimensionless quantities from `f64`.
         conversions: DimensionlessConversions;
         name: "Dimensionless";
         primary: Each;
