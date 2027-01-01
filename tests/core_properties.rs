@@ -338,4 +338,6 @@ fn prefix_tables() {
         assert_eq!(constant, 2f64.powi(10 * power as i32));
     }
     assert_eq!(binary_symbol(9), None);
+    // Powers above `i32::MAX` used to wrap to negative ones.
+    assert_eq!(binary_prefix(u32::MAX), f64::INFINITY);
 }

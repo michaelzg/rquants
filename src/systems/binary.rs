@@ -89,5 +89,6 @@ pub const fn binary_symbol(power_of_1024: u32) -> Option<&'static str> {
 /// assert_eq!(binary_prefix(0), 1.0);
 /// ```
 pub fn binary_prefix(power_of_1024: u32) -> f64 {
-    KIBI.powi(power_of_1024 as i32)
+    // Powers this large are infinite in an `f64` long before `i32::MAX`.
+    KIBI.powi(i32::try_from(power_of_1024).unwrap_or(i32::MAX))
 }
