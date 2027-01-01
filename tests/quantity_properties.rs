@@ -321,3 +321,19 @@ macro_rules! conversion_properties {
 }
 
 with_all_dimensions!(conversion_properties);
+
+/// `{:.2}` used to print every digit.
+#[test]
+fn display_applies_format_options_to_the_value() {
+    use rquants::{space::Length, thermal::Temperature};
+
+    let length = Length::meters(1.23456);
+    assert_eq!(format!("{length}"), "1.23456 m");
+    assert_eq!(format!("{length:.2}"), "1.23 m");
+    assert_eq!(format!("{length:+8.1}"), "    +1.2 m");
+
+    let celsius = Temperature::celsius(21.456);
+    assert_eq!(format!("{celsius}"), "21.456°C");
+    assert_eq!(format!("{celsius:.1}"), "21.5°C");
+    assert_eq!(format!("{:.0}", Temperature::kelvin(300.4)), "300 K");
+}

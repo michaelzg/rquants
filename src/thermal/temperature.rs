@@ -221,10 +221,13 @@ impl Temperature {
 }
 
 impl fmt::Display for Temperature {
+    /// Formatting options such as precision and width apply to the value:
+    /// `{:.1}` gives `21.5°C`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.value, f)?;
         match self.scale {
-            TemperatureScale::Kelvin => write!(f, "{} {}", self.value, self.scale.symbol()),
-            _ => write!(f, "{}{}", self.value, self.scale.symbol()),
+            TemperatureScale::Kelvin => write!(f, " {}", self.scale),
+            _ => write!(f, "{}", self.scale),
         }
     }
 }

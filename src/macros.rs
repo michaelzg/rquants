@@ -119,8 +119,11 @@ macro_rules! quantity {
         }
 
         impl ::std::fmt::Display for $quantity {
+            /// Formatting options such as precision and width apply to the
+            /// value: `{:.2}` gives `1.23 m`.
             fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-                write!(f, "{} {}", self.value, self.unit)
+                ::std::fmt::Display::fmt(&self.value, f)?;
+                write!(f, " {}", self.unit)
             }
         }
 
