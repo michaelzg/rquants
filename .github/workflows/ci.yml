@@ -12,6 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        run: cargo fmt --all --check
       - name: Check
         run: cargo check --all-targets --all-features
       - name: Lint
@@ -25,6 +29,12 @@ jobs:
           for example in examples/*.rs; do
             cargo run --example "$(basename "$example" .rs)"
           done
+      - name: Docs
+        run: cargo doc --no-deps --all-features
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - name: Package
+        run: cargo package
 
   configurations:
     name: Rust ${{ matrix.toolchain }}, ${{ matrix.features }}
