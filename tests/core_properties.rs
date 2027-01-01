@@ -261,6 +261,26 @@ fn parsing_rejects_malformed_text() {
     }
 }
 
+/// The micro sign (U+00B5) and the Greek letter mu (U+03BC) look the same.
+/// Both parse, and the metric prefix is the one in the unit symbols.
+#[test]
+fn micro_sign_and_greek_mu_are_interchangeable() {
+    for micro in ["\u{b5}", "\u{3bc}"] {
+        assert_eq!(
+            format!("3 {micro}m").parse::<Length>(),
+            Ok(Length::micrometers(3.0))
+        );
+        assert_eq!(
+            format!("3{micro}s").parse::<Time>(),
+            Ok(Time::microseconds(3.0))
+        );
+    }
+    assert!("3 \u{3bc}".parse::<Length>().is_err());
+
+    let prefix = metric_symbol(-6).unwrap();
+    assert_eq!(LengthUnit::Micrometers.symbol(), format!("{prefix}m"));
+}
+
 /// The prefix functions agree with the named constants.
 #[test]
 fn prefix_tables() {
@@ -273,7 +293,7 @@ fn prefix_tables() {
         (-15, FEMTO, "f"),
         (-12, PICO, "p"),
         (-9, NANO, "n"),
-        (-6, MICRO, "μ"),
+        (-6, MICRO, "µ"),
         (-3, MILLI, "m"),
         (-2, CENTI, "c"),
         (-1, DECI, "d"),

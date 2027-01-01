@@ -63,8 +63,18 @@ pub trait Dimension {
     fn units() -> &'static [Self::Unit];
 
     /// Attempts to find a unit by its symbol.
+    ///
+    /// The micro sign `µ` (U+00B5), which the unit symbols use, and the Greek
+    /// letter `μ` (U+03BC) look the same, so either one matches the other.
     fn unit_by_symbol(symbol: &str) -> Option<Self::Unit> {
-        Self::units().iter().find(|u| u.symbol() == symbol).copied()
+        let unify_micro = |c| if c == '\u{3bc}' { '\u{b5}' } else { c };
+        Self::units()
+            .iter()
+            .find(|unit| {
+                let unit_symbol = unit.symbol().chars().map(unify_micro);
+                unit_symbol.eq(symbol.chars().map(unify_micro))
+            })
+            .copied()
     }
 
     /// Parses a string into a quantity.

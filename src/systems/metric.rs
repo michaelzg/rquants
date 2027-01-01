@@ -109,7 +109,7 @@ pub const fn metric_symbol(exponent: i32) -> Option<&'static str> {
         -15 => Some("f"),
         -12 => Some("p"),
         -9 => Some("n"),
-        -6 => Some("μ"),
+        -6 => Some("µ"), // U+00B5, as in the unit symbols
         -3 => Some("m"),
         -2 => Some("c"),
         -1 => Some("d"),
