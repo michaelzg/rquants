@@ -656,6 +656,14 @@ let range = QuantityRange::new(Length::meters(0.0), Length::meters(100.0)).unwra
 
 assert!(range.contains(&Length::meters(50.0)));
 assert!(!range.contains(&Length::meters(150.0)));
+
+// Operations that make a new range return `None` if it would be empty.
+let wider = range.expand(Length::meters(10.0)).unwrap();
+assert_eq!(wider.upper(), Length::meters(110.0));
+assert!(range.contract(Length::meters(60.0)).is_none());
+
+let quarters = range.divide(4).unwrap();
+assert_eq!(quarters.len(), 4);
 ```
 
 ---

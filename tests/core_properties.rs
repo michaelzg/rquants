@@ -93,28 +93,48 @@ proptest! {
         prop_assert_eq!(size.unit(), range.lower().unit());
         prop_assert!(close_at(size.to_primary(), upper - lower, error));
 
-        let next = range.increment();
-        let previous = range.decrement();
+        let width = upper - lower;
         for (result, new_lower, new_upper) in [
             (range.shift(amount), lower + by, upper + by),
             (range.expand(amount), lower - by, upper + by),
-            (next, upper, upper + (upper - lower)),
-            (previous, lower - (upper - lower), lower),
+            (range.contract(amount), lower + by, upper - by),
+            (range.increment(), upper, upper + width),
+            (range.decrement(), lower - width, lower),
         ] {
-            prop_assert!(close_at(result.lower().to_primary(), new_lower, 3.0 * error));
-            prop_assert!(close_at(result.upper().to_primary(), new_upper, 3.0 * error));
-            prop_assert_eq!(result.lower().unit(), range.lower().unit());
-            prop_assert_eq!(result.upper().unit(), range.upper().unit());
-        }
-
-        match range.contract(amount) {
-            Some(result) => {
-                prop_assert!(result.lower() < result.upper());
-                prop_assert!(close_at(result.lower().to_primary(), lower + by, error));
-                prop_assert!(close_at(result.upper().to_primary(), upper - by, error));
+            match result {
+                Some(result) => {
+                    prop_assert!(result.lower() < result.upper());
+                    prop_assert!(close_at(result.lower().to_primary(), new_lower, 3.0 * error));
+                    prop_assert!(close_at(result.upper().to_primary(), new_upper, 3.0 * error));
+                    prop_assert_eq!(result.lower().unit(), range.lower().unit());
+                    prop_assert_eq!(result.upper().unit(), range.upper().unit());
+                }
+                // Allow for rounding where the result is just barely empty.
+                None => prop_assert!(new_upper - new_lower <= 4.0 * error * 1e-12),
             }
-            // Allow for rounding where the contraction just empties the range.
-            None => prop_assert!((upper - lower) - 2.0 * by <= 4.0 * error * 1e-12),
+        }
+    }
+
+    /// Every operation that returns a range returns a valid one, for every
+    /// `f64`.
+    #[test]
+    fn range_operations_keep_lower_below_upper(
+        a in quantity_of::<LengthDimension>(any_f64()),
+        b in quantity_of::<LengthDimension>(any_f64()),
+        amount in quantity_of::<LengthDimension>(any_f64()),
+        n in 0..8usize,
+    ) {
+        if let Ok(range) = LengthRange::new(a, b) {
+            let moved = [
+                range.shift(amount),
+                range.expand(amount),
+                range.contract(amount),
+                range.increment(),
+                range.decrement(),
+            ];
+            for result in moved.into_iter().flatten().chain(range.divide(n).into_iter().flatten()) {
+                prop_assert!(result.lower() < result.upper(), "{range} gave {result}");
+            }
         }
     }
 
@@ -122,34 +142,21 @@ proptest! {
     /// exactly the range.
     #[test]
     fn range_divide_partitions(range in range(), n in 0..20usize) {
-        let parts = range.divide(n);
-        prop_assert_eq!(parts.len(), n);
-        if n == 0 {
+        let step = range.size().to_primary() / n as f64;
+        let Some(parts) = range.divide(n) else {
+            // No division into 0 parts, or into parts lost to rounding.
+            prop_assert!(n == 0 || step <= 4.0 * scale(&range) * 1e-12);
             return Ok(());
-        }
+        };
+        prop_assert_eq!(parts.len(), n);
         prop_assert!(identical(parts[0].lower(), range.lower()));
         prop_assert!(identical(parts[n - 1].upper(), range.upper()));
         for pair in parts.windows(2) {
             prop_assert!(identical(pair[0].upper(), pair[1].lower()));
         }
-        let step = range.size().to_primary() / n as f64;
         for part in &parts {
-            prop_assert!(part.lower() <= part.upper());
+            prop_assert!(part.lower() < part.upper());
             prop_assert!(close_at(part.size().to_primary(), step, 4.0 * scale(&range)));
-        }
-    }
-
-    /// `divide` stays ordered and free of NaN for every valid range.
-    #[test]
-    fn range_divide_never_yields_nan(
-        a in quantity_of::<LengthDimension>(any_f64()),
-        b in quantity_of::<LengthDimension>(any_f64()),
-        n in 1..8usize,
-    ) {
-        if let Ok(range) = LengthRange::new(a, b) {
-            for part in range.divide(n) {
-                prop_assert!(part.lower() <= part.upper());
-            }
         }
     }
 

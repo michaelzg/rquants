@@ -14,9 +14,9 @@ cargo kani                                        # all harnesses
 cargo kani --harness range_new_enforces_invariant # one harness
 ```
 
-All harnesses together take about 18 minutes with `cargo kani -j 4`; the
+All harnesses together take about 20 minutes with `cargo kani -j 4`; the
 slowest are `range_divide_in_two_partitions_exactly` and
-`max_min_return_an_input`, at 7 to 17 minutes each depending on load. Times
+`max_min_return_an_input`, at 7 to 24 minutes each depending on load. Times
 in the table are from single runs on an Apple M-series laptop.
 
 ## What this adds over the other tests
@@ -49,8 +49,10 @@ that the docs already promise, or that callers rely on.
 | Harness | Property | Inputs | Time |
 | --- | --- | --- | --- |
 | `range_new_enforces_invariant` | `QuantityRange::new` returns `Ok` only when `lower < upper` | every `f64` × every exact unit, for both bounds | 1.5 min |
-| `range_contract_preserves_invariant` | `contract` returns `Some` only for a valid range | every valid range × every amount | 36 s |
-| `range_divide_in_two_partitions_exactly` | `divide(2)` returns 2 contiguous, ordered, NaN-free parts that start at `lower` and end at `upper` | every valid range | 12–17 min |
+| `range_contract_preserves_invariant` | `contract` returns `Some` only for a valid range | every valid range × every amount | 0.5–2 min |
+| `range_expand_preserves_invariant` | `expand` returns `Some` only for a valid range | every valid range × every amount | 45 s |
+| `range_shift_preserves_invariant` | `shift` returns `Some` only for a valid range | every valid range × every amount | 1.2 min |
+| `range_divide_in_two_partitions_exactly` | `divide(2)` returns `None`, or 2 contiguous, non-empty parts that start at `lower` and end at `upper` | every valid range | 12–24 min |
 | `max_min_return_an_input` | `max`/`min` return one of their inputs, bit for bit, and it's ≥ (or ≤) both | every `f64` × every exact unit, for both inputs | 7–11 min |
 | `conversion_no_spurious_overflow` | a conversion whose true result fits in an `f64` never returns ±inf | every finite `f64` × every exact unit pair | 6 s |
 | `exchange_rate_inverse_is_valid` | `inverse()` of a valid rate is a valid rate | every `f64` rate × every currency pair | 17 s |
@@ -133,8 +135,9 @@ mismatched endpoints. Infinite ranges produced NaN parts
 - Caught by: `range_divide_in_two_partitions_exactly` and
   `range_divide_covers_exactly_the_range`
 - Fix: the first and last parts reuse the original bounds. Each interior
-  boundary is computed once and shared by the parts on either side, and is
-  clamped so rounding can't put it out of order. The step falls back to
+  boundary is computed once and shared by the parts on either side. If
+  rounding would put one out of order, there is no division (see
+  [#9](#9-range-operations-could-break-the-lower--upper-invariant)). The step falls back to
   `upper / n - lower / n` when `upper - lower` overflows.
 
 ### 3. `Quantity::max` and `min` could return a value smaller than an input
@@ -215,23 +218,32 @@ empty range.
 - Fix: `contract` checks `lower < upper` on the bounds as stored, after the
   conversion.
 
-### 9. Range operations can break the `lower < upper` invariant (open)
+### 9. Range operations could break the `lower < upper` invariant
 
-`QuantityRange` documents `lower < upper`, but these methods return `Self`
-and have no way to report failure:
+`QuantityRange` documents `lower < upper`, but these methods returned `Self`
+and had no way to report failure:
 
-- `expand(Length::meters(-6.0))` on `[0 m, 10 m)` returns `[6 m, 4 m)`.
-- `shift(Length::meters(1e17))` on `[0 m, 1 m)` returns `[1e17 m, 1e17 m)`,
+- `expand(Length::meters(-6.0))` on `[0 m, 10 m)` returned `[6 m, 4 m)`.
+- `shift(Length::meters(1e17))` on `[0 m, 1 m)` returned `[1e17 m, 1e17 m)`,
   because both bounds round to the same float. `increment` and `decrement`
-  have the same problem.
-- `divide(n)` on a range narrower than `n` representable steps returns empty
-  parts, for example `[0, 0)`. This also happens for infinite ranges.
+  had the same problem.
+- `divide(n)` on a range narrower than `n` representable steps returned empty
+  parts, for example `[0, 0)`. This also happened for infinite ranges.
 
-**Not fixed here.** The fix is to make these methods return `Option` or
-`Result`, which changes the public API, so it needs a maintainer decision.
-Until then, the `divide` harness checks `lower <= upper` for
-each part rather than `<`, and there's no harness for `shift` or `expand`.
-The README lists this under Limitations.
+Checking the fix turned up one more: `divide(3)` on
+`[-f64::MAX, f64::MAX)` returned an empty last part, because `step * 2`
+overflowed.
+
+- Caught by: `range_expand_preserves_invariant`,
+  `range_shift_preserves_invariant`,
+  `range_divide_in_two_partitions_exactly` and
+  `range_operations_keep_lower_below_upper`
+- Fix: `shift`, `increment`, `decrement` and `expand` return `Option<Self>`,
+  as `contract` already did, and `divide` returns `Option<Vec<Self>>`. They
+  return `None` when the result would not have `lower < upper`. **API
+  change:** callers have to handle `None`, and `divide(0)` is `None` instead
+  of an empty `Vec`. `divide` computes a boundary at half scale when its
+  offset overflows, so very wide ranges still divide.
 
 ### 10. `contract` and `divide` computed NaN internally
 
@@ -242,9 +254,10 @@ checks, so results were correct, but only by accident of those checks.
 
 - Caught by: Kani's built-in NaN checks in
   `range_contract_preserves_invariant` and `range_divide_in_two_partitions_exactly`
-- Fix: contracting by `+inf` returns `None` up front (it always empties the
-  range), and with a `-inf` lower bound every interior boundary is `-inf`.
-  Results are unchanged (`range_contract_by_infinite_amounts`).
+- Fix: contracting by `+inf` returns `None` up front, because it always
+  empties the range (`range_contract_by_infinite_amounts`). Dividing an
+  infinite range into more than one part returns `None` too, since
+  [#9](#9-range-operations-could-break-the-lower--upper-invariant).
 
 ### 11. Rounded and inconsistent unit factors
 

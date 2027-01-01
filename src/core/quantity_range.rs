@@ -130,96 +130,144 @@ impl<Q: Quantity> QuantityRange<Q> {
     }
 
     /// Moves each bound by an amount in the primary unit, keeping its unit.
-    /// The result can be empty or inverted.
-    fn move_bounds(&self, lower_by: f64, upper_by: f64) -> Self {
-        Self {
-            lower: from_primary(self.lower.to_primary() + lower_by, self.lower.unit()),
-            upper: from_primary(self.upper.to_primary() + upper_by, self.upper.unit()),
-        }
-    }
-
-    /// Increments both bounds by the given quantity.
-    pub fn shift(&self, amount: Q) -> Self {
-        let amount = amount.to_primary();
-        self.move_bounds(amount, amount)
-    }
-
-    /// Increments both bounds by the range size.
-    pub fn increment(&self) -> Self {
-        self.shift(self.size())
-    }
-
-    /// Decrements both bounds by the range size.
-    pub fn decrement(&self) -> Self {
-        self.shift(self.size().negate())
-    }
-
-    /// Expands the range by the given amount on both sides.
-    pub fn expand(&self, amount: Q) -> Self {
-        let amount = amount.to_primary();
-        self.move_bounds(-amount, amount)
-    }
-
-    /// Contracts the range by the given amount on both sides.
     ///
-    /// Returns None if the contraction would make lower >= upper.
-    pub fn contract(&self, amount: Q) -> Option<Self> {
-        let amount = amount.to_primary();
-        if amount == f64::INFINITY {
+    /// Returns None unless the result has lower < upper. That compares the
+    /// bounds as stored, after the unit conversion, so rounding can't produce
+    /// an empty range. NaN fails the comparison too.
+    fn move_bounds(&self, lower_by: f64, upper_by: f64) -> Option<Self> {
+        Self::new(
+            from_primary(self.lower.to_primary() + lower_by, self.lower.unit()),
+            from_primary(self.upper.to_primary() + upper_by, self.upper.unit()),
+        )
+        .ok()
+    }
+
+    /// Moves the lower bound down and the upper bound up by an amount in the
+    /// primary unit.
+    fn widen(&self, amount: f64) -> Option<Self> {
+        if amount == f64::NEG_INFINITY {
             // Always empties the range. Returning here also avoids computing
             // `inf - inf`, which is NaN, for an infinite bound.
             return None;
         }
-        let contracted = self.move_bounds(amount, -amount);
-        // Check the bounds as stored, after the unit conversion, so that
-        // rounding can't produce an empty range. NaN fails this check too.
-        (contracted.lower.to_primary() < contracted.upper.to_primary()).then_some(contracted)
+        self.move_bounds(-amount, amount)
+    }
+
+    /// Increments both bounds by the given quantity.
+    ///
+    /// Returns None if the result would not have lower < upper. That happens
+    /// when the amount is so large that both bounds round to the same value,
+    /// or when it is infinite or NaN.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use rquants::prelude::*;
+    /// use rquants::core::quantity_range::QuantityRange;
+    ///
+    /// let range = QuantityRange::new(Length::meters(0.0), Length::meters(1.0)).unwrap();
+    ///
+    /// let shifted = range.shift(Length::meters(5.0)).unwrap();
+    /// assert_eq!(shifted.to_tuple(), (Length::meters(5.0), Length::meters(6.0)));
+    ///
+    /// // Near 1e17, `f64` values are 16 apart, so both bounds would be equal.
+    /// assert!(range.shift(Length::meters(1e17)).is_none());
+    /// ```
+    pub fn shift(&self, amount: Q) -> Option<Self> {
+        let amount = amount.to_primary();
+        if amount.is_infinite() {
+            // Always empties the range; see `widen`.
+            return None;
+        }
+        self.move_bounds(amount, amount)
+    }
+
+    /// Increments both bounds by the range size.
+    ///
+    /// Returns None in the same cases as [`shift`](Self::shift), so always
+    /// for an infinite range.
+    pub fn increment(&self) -> Option<Self> {
+        self.shift(self.size())
+    }
+
+    /// Decrements both bounds by the range size.
+    ///
+    /// Returns None in the same cases as [`shift`](Self::shift), so always
+    /// for an infinite range.
+    pub fn decrement(&self) -> Option<Self> {
+        self.shift(self.size().negate())
+    }
+
+    /// Expands the range by the given amount on both sides.
+    ///
+    /// A negative amount contracts the range. Returns None if the result
+    /// would not have lower < upper.
+    pub fn expand(&self, amount: Q) -> Option<Self> {
+        self.widen(amount.to_primary())
+    }
+
+    /// Contracts the range by the given amount on both sides.
+    ///
+    /// A negative amount expands the range. Returns None if the result would
+    /// not have lower < upper.
+    pub fn contract(&self, amount: Q) -> Option<Self> {
+        self.widen(-amount.to_primary())
     }
 
     /// Divides the range into n equal parts.
     ///
-    /// Returns a Vec of QuantityRanges.
-    pub fn divide(&self, n: usize) -> Vec<QuantityRange<Q>> {
-        if n == 0 {
-            return vec![];
-        }
+    /// The parts are contiguous and cover exactly this range.
+    ///
+    /// Returns None if there is no such division: when n is 0, when the range
+    /// is infinite and n is more than 1, or when the range is too narrow for
+    /// every part to have lower < upper after rounding.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use rquants::prelude::*;
+    /// use rquants::core::quantity_range::QuantityRange;
+    ///
+    /// let range = QuantityRange::new(Length::meters(0.0), Length::meters(100.0)).unwrap();
+    ///
+    /// let quarters = range.divide(4).unwrap();
+    /// assert_eq!(quarters.len(), 4);
+    /// assert_eq!(quarters[1].to_tuple(), (Length::meters(25.0), Length::meters(50.0)));
+    ///
+    /// assert!(range.divide(0).is_none());
+    /// ```
+    pub fn divide(&self, n: usize) -> Option<Vec<QuantityRange<Q>>> {
         let lower = self.lower.to_primary();
         let upper = self.upper.to_primary();
+        if n == 0 || (n > 1 && (lower.is_infinite() || upper.is_infinite())) {
+            return None;
+        }
         let mut step_size = (upper - lower) / n as f64;
-        if !step_size.is_finite() {
-            // `upper - lower` overflowed; this form doesn't.
+        if step_size.is_infinite() {
+            // `upper - lower` overflowed; this form doesn't, for n > 1.
             step_size = upper / n as f64 - lower / n as f64;
         }
-        let unit = self.lower.unit();
         // Each boundary is shared by the parts on either side of it, so the
         // parts are contiguous, and the outer boundaries are the original
-        // bounds, so together they cover exactly this range. Interior
-        // boundaries are clamped so rounding can't take them out of order.
+        // bounds, so together they cover exactly this range. `new` rejects
+        // the division if rounding made a part empty or inverted.
         let mut start = self.lower;
         (1..=n)
             .map(|i| {
                 let end = if i == n {
                     self.upper
                 } else {
-                    // With an infinite lower bound every boundary is -inf;
-                    // adding an infinite step to it would give NaN instead.
-                    let boundary = if lower == f64::NEG_INFINITY {
-                        lower
+                    let offset = step_size * i as f64;
+                    let boundary = if offset.is_finite() {
+                        lower + offset
                     } else {
-                        lower + step_size * i as f64
+                        // The size of a range can be up to twice `f64::MAX`,
+                        // so compute at half scale, where it can't overflow.
+                        2.0 * (lower / 2.0 + step_size / 2.0 * i as f64)
                     };
-                    let candidate: Q = from_primary(boundary, unit);
-                    let candidate_primary = candidate.to_primary();
-                    match candidate_primary.partial_cmp(&start.to_primary()) {
-                        None | Some(Ordering::Less) => start,
-                        _ if candidate_primary > upper => self.upper,
-                        _ => candidate,
-                    }
+                    from_primary(boundary, self.lower.unit())
                 };
-                let part = QuantityRange {
-                    lower: start,
-                    upper: end,
-                };
+                let part = Self::new(start, end).ok();
                 start = end;
                 part
             })

@@ -95,9 +95,6 @@ Use uom for embedded targets, generic numeric types, or zero-cost code.
 - `Money + Money` returns `Result`. Different currencies give an error.
 - `Temperature` does not implement `Quantity`, because its conversions are not linear.
 - Some squants quantities are not available yet, for example `Torque` and `VolumeFlow`.
-- `QuantityRange::shift`, `expand`, `increment`, `decrement` and `divide` can return an
-  empty or inverted range, for example when you expand by a negative amount.
-  See [VERIFICATION.md](VERIFICATION.md#9-range-operations-can-break-the-lower--upper-invariant-open).
 - `ElectricPotential / Power` and `ElectricPotential / Energy` compute the inverse, as squants
   does. See [VERIFICATION.md](VERIFICATION.md#15-dividing-a-potential-by-a-power-or-energy-is-inverted-open).
 - `Money / Price` does not check that the currencies match.

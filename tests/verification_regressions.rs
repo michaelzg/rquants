@@ -31,7 +31,7 @@ fn range_divide_covers_exactly_the_range() {
         let upper = lower + 1.0 + i as f64 * 0.011;
         let range = QuantityRange::new(Length::feet(lower), Length::inches(upper * 12.0)).unwrap();
         for n in 1..8 {
-            let parts = range.divide(n);
+            let parts = range.divide(n).unwrap();
             assert_eq!(parts.len(), n);
             assert!(identical(parts[0].lower(), range.lower()));
             assert!(identical(parts[n - 1].upper(), range.upper()));
@@ -46,14 +46,63 @@ fn range_divide_covers_exactly_the_range() {
         Length::meters(f64::INFINITY),
     )
     .unwrap();
-    for part in infinite.divide(3) {
-        assert!(!part.lower().to_primary().is_nan());
-        assert!(!part.upper().to_primary().is_nan());
-    }
+    assert!(infinite.divide(3).is_none());
+    assert_eq!(infinite.divide(1).unwrap(), [infinite]);
 
     let wide = QuantityRange::new(Length::meters(-f64::MAX), Length::meters(f64::MAX)).unwrap();
-    let halves = wide.divide(2);
+    let halves = wide.divide(2).unwrap();
     assert_eq!(halves[0].upper().to_meters(), 0.0);
+}
+
+/// Bug 9: these operations returned empty or inverted ranges.
+#[test]
+fn range_operations_reject_empty_and_inverted_results() {
+    let range =
+        |lower, upper| QuantityRange::new(Length::meters(lower), Length::meters(upper)).unwrap();
+
+    // Expanding by a negative amount returned `[6 m, 4 m)`.
+    assert!(range(0.0, 10.0).expand(Length::meters(-6.0)).is_none());
+    assert_eq!(
+        range(0.0, 10.0).expand(Length::meters(-2.0)),
+        Some(range(2.0, 8.0))
+    );
+
+    // Both bounds round to 1e17.
+    let unit = range(0.0, 1.0);
+    for amount in [1e17, -1e17, f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+        assert!(unit.shift(Length::meters(amount)).is_none(), "{amount}");
+    }
+
+    // An infinite range has an infinite size to move by.
+    let from_zero = range(0.0, f64::INFINITY);
+    assert!(from_zero.increment().is_none());
+    assert!(from_zero.decrement().is_none());
+    assert_eq!(
+        from_zero.shift(Length::meters(1.0)),
+        Some(range(1.0, f64::INFINITY))
+    );
+
+    // No `f64` lies between the bounds, so there's no valid middle.
+    assert!(range(1.0, 1.0_f64.next_up()).divide(2).is_none());
+    assert!(range(0.0, 5e-324).divide(2).is_none());
+    assert!(unit.divide(0).is_none());
+}
+
+/// `step * i` overflowed for the later boundaries of a range wider than
+/// `f64::MAX`, which left the last parts empty.
+#[test]
+fn range_divide_handles_ranges_wider_than_f64_max() {
+    let wide = QuantityRange::new(Length::meters(-f64::MAX), Length::meters(f64::MAX)).unwrap();
+    for n in 1..=9 {
+        let parts = wide.divide(n).unwrap();
+        assert_eq!(parts.len(), n);
+        for part in parts {
+            // Dividing first keeps the width finite.
+            let width = part.upper().to_meters() / 2.0 - part.lower().to_meters() / 2.0;
+            let expected = f64::MAX / n as f64;
+            assert!((width / expected - 1.0).abs() < 1e-12, "{n}: {part}");
+        }
+    }
 }
 
 /// Bug 9: contract with a NaN amount returned a NaN range.

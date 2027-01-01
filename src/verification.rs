@@ -70,38 +70,65 @@ fn range_new_enforces_invariant() {
     }
 }
 
+fn any_range() -> QuantityRange<Information> {
+    let range = QuantityRange::new(any_information(), any_information());
+    kani::assume(range.is_ok());
+    range.unwrap()
+}
+
+/// Checks that `result` satisfies the invariant if there is one, and that
+/// both outcomes are possible, so the check isn't vacuous.
+fn check_optional_range(result: Option<QuantityRange<Information>>) {
+    kani::cover!(result.is_some());
+    kani::cover!(result.is_none());
+    if let Some(range) = result {
+        assert!(range.lower().to_primary() < range.upper().to_primary());
+    }
+}
+
 /// `contract` returns `Some` only for a range that still satisfies the
 /// invariant, after the bounds are converted back to their units.
 /// Found bug: a NaN amount returned `Some` with NaN bounds.
 #[kani::proof]
 fn range_contract_preserves_invariant() {
-    let Ok(range) = QuantityRange::new(any_information(), any_information()) else {
-        return;
-    };
-    if let Some(contracted) = range.contract(any_information()) {
-        assert!(contracted.lower().to_primary() < contracted.upper().to_primary());
-    }
+    check_optional_range(any_range().contract(any_information()));
 }
 
-/// `divide(n)` partitions the range: it returns `n` contiguous, ordered parts
-/// whose outer bounds are exactly the original bounds, and no NaN bounds.
+/// `expand` returns `Some` only for a range that satisfies the invariant.
+/// Found bug: a negative amount returned an inverted range.
+#[kani::proof]
+fn range_expand_preserves_invariant() {
+    check_optional_range(any_range().expand(any_information()));
+}
+
+/// `shift` returns `Some` only for a range that satisfies the invariant. This
+/// covers `increment` and `decrement`, which shift by the range size.
+/// Found bug: a large amount rounded both bounds to the same value.
+#[kani::proof]
+fn range_shift_preserves_invariant() {
+    check_optional_range(any_range().shift(any_information()));
+}
+
+/// `divide(n)` partitions the range: it returns `n` contiguous parts that
+/// each satisfy the invariant, and whose outer bounds are exactly the
+/// original bounds.
 /// Found bug: the endpoints could miss the original bounds by an ulp, and
 /// infinite ranges produced NaN parts.
 fn check_divide_partitions_exactly(n: usize) {
-    let Ok(range) = QuantityRange::new(any_information(), any_information()) else {
+    let range = any_range();
+    let result = range.divide(n);
+    kani::cover!(result.is_some());
+    kani::cover!(result.is_none());
+    let Some(parts) = result else {
         return;
     };
-
-    let parts = range.divide(n);
 
     assert_eq!(parts.len(), n);
     assert!(identical(parts[0].lower(), range.lower()));
     assert!(identical(parts[n - 1].upper(), range.upper()));
     for i in 0..n {
         let part = parts[i];
-        assert!(!part.lower().to_primary().is_nan());
-        assert!(!part.upper().to_primary().is_nan());
-        assert!(part.lower().to_primary() <= part.upper().to_primary());
+        assert!(part.lower().to_primary() < part.upper().to_primary());
         if i + 1 < n {
             assert!(identical(part.upper(), parts[i + 1].lower()));
         }
